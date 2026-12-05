@@ -2,6 +2,8 @@
 
 The Aevum blockchain (chain `44005`) is the sole source of truth for money. Off-chain serverless routes exist only to verify names, parse bills, relay gasless signatures, index events, and trigger permissionless sweeps—none of them can redirect or withdraw funds.
 
+![Idira system architecture](docs/architecture.png)
+
 ## System Layers
 
 ```

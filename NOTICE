@@ -1,0 +1,26 @@
+IDIRA — Third-Party Attributions & Notices
+=============================================
+
+1. Post-Quantum Winternitz One-Time Signatures (WOTS+)
+   - WotsVerifier.sol and the client WOTS+ prover (src/lib/wots.ts) are adapted
+     from the concepts and EVM verification benchmarks published in:
+     "poqeth — efficient post-quantum signature verification on Ethereum"
+     by Kysil et al.
+     https://ethresear.ch/t/poqeth-efficient-post-quantum-signature-verification-on-ethereum/21554
+   - Uses keccak256 domain-separated hash chains with n = 32 bytes, w = 16,
+     l1 = 64 message nibbles, l2 = 3 checksum nibbles (67 total chains).
+
+2. Purpose Bound Money Lineage
+   - Conceptual model inspired by Monetary Authority of Singapore (MAS) Project
+     Orchid Purpose Bound Money (PBM) technical whitepaper and the ERC-7291 draft
+     specification.
+
+3. Pure-Solidity secp256r1 (P-256) WebAuthn Verification
+   - PasskeyGuardianAccount.sol uses pure-Solidity P-256 (secp256r1) signature
+     verification compatible with EVM shanghai (without assuming RIP-7212 at 0x0100),
+     following Daimo P256Verifier / OpenZeppelin P256 (MIT License) modular arithmetic.
+
+4. Dependencies
+   - OpenZeppelin Contracts (MIT License)
+   - Foundry / forge-std (MIT / Apache-2.0 License)
+   - Next.js, React, viem, wagmi, Drizzle ORM, Zod, Lucide/custom SVGs (MIT License)

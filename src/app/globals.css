@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #121310;
+  --paper: #f7f5ef;
+  --paper-elevated: #f1eee5;
+  --clay: #b9482a;
+  --clay-soft: rgba(185, 72, 42, 0.1);
+  --moss: #24533f;
+  --moss-soft: rgba(36, 83, 63, 0.1);
+  --rule: #d9d5c9;
+  --muted: #5a5952;
+}
+
+html.dark {
+  --ink: #f3f0e7;
+  --paper: #0f100d;
+  --paper-elevated: #171813;
+  --clay: #e3846a;
+  --clay-soft: rgba(227, 132, 106, 0.14);
+  --moss: #7db89c;
+  --moss-soft: rgba(125, 184, 156, 0.14);
+  --rule: #2a2c27;
+  --muted: #a6a397;
+}
+
+* {
+  border-color: var(--rule);
+}
+
+html {
+  background-color: var(--paper);
+  color: var(--ink);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  transition: background-color 200ms ease-out, color 200ms ease-out;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.font-voice {
+  font-family: var(--font-lora), Georgia, serif;
+  font-style: italic;
+}
+
+.font-mono-hash {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+.tabular-nums-hero {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes seal-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.45) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.95) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-seal-stamp {
+  animation: seal-stamp 420ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.transition-editorial {
+  transition: all 200ms ease-out;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #121310 !important;
+  }
+}

@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+contracts/lib/
+contracts/cache/
+contracts/out/
+contracts/broadcast/
+
+# Next.js
+.next/
+out/
+.vercel/
+
+# Environment & Secrets (NEVER commit private keys or .env)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Local tools & OS
+.DS_Store
+Thumbs.db
+*.log
+tsconfig.tsbuildinfo

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { clientKey, rateLimit } from "@/lib/rateLimit";
 import { invoiceExtractedSchema } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
@@ -83,7 +84,12 @@ export async function POST(req: Request) {
     };
 
     const rawText = (body.text ?? "").trim();
-    const apiKey = process.env.GEMINI_API_KEY;
+    if ((body.fileBase64?.length ?? 0) > 8_000_000 || rawText.length > 20_000) {
+      return NextResponse.json({ error: "Invoice too large" }, { status: 413 });
+    }
+    // Over the limit, fall back to the free local parser instead of spending Gemini quota.
+    const withinLimit = rateLimit(`invoice:${clientKey(req)}`, 20, 10 * 60_000) === 0;
+    const apiKey = withinLimit ? process.env.GEMINI_API_KEY : undefined;
 
     if (apiKey && (rawText || body.fileBase64)) {
       try {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { clientKey, rateLimit } from "@/lib/rateLimit";
 import { createPublicClient, createWalletClient, http, keccak256, stringToBytes, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { AGENT_POLICY_ABI } from "@/lib/abis";
@@ -113,7 +114,10 @@ export async function POST(req: Request) {
     let proposed = buildHeuristicDrafts(parsed.data.prompt, candidates);
     let modelUsed = "deterministic-policy-planner";
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const ip = clientKey(req);
+    // Over the limit, fall back to the deterministic planner instead of spending Gemini quota.
+    const apiKey =
+      rateLimit(`agent-llm:${ip}`, 20, 10 * 60_000) === 0 ? process.env.GEMINI_API_KEY : undefined;
     if (apiKey) {
       try {
         const resp = await fetch(
@@ -193,6 +197,8 @@ export async function POST(req: Request) {
     if (
       agentPk &&
       agentPk.startsWith("0x") &&
+      // Each on-chain draft costs the agent key gas, so cap it per client.
+      rateLimit(`agent-tx:${ip}`, 5, 10 * 60_000) === 0 &&
       areContractsDeployed() &&
       addrs.agentPolicy !== "0x0000000000000000000000000000000000000000"
     ) {

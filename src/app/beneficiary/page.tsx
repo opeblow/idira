@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWriteContract } from "wagmi";
-import { encodeFunctionData, keccak256, stringToBytes, type Address, type Hex } from "viem";
+import { encodeFunctionData, encodePacked, keccak256, stringToBytes, type Address, type Hex } from "viem";
 import { CheckCircle2, Fingerprint, Loader2, ShieldAlert, XCircle } from "lucide-react";
 import {
   ERRAND_VAULT_ABI,
   PASSKEY_ACCOUNT_ABI,
   PASSKEY_FACTORY_ABI,
 } from "@/lib/abis";
-import { areContractsDeployed, getContractAddresses } from "@/lib/chain";
+import { AEVUM_CHAIN_ID, areContractsDeployed, getContractAddresses } from "@/lib/chain";
 import { formatTusd8, shortenHash } from "@/lib/format";
 import type { IndexedClaim, IndexedErrand } from "@/lib/indexer";
 import {
@@ -108,12 +108,31 @@ export default function BeneficiaryPage() {
         passkey.guardianAddress.toLowerCase() === errand.guardian.toLowerCase() &&
         publicClient
       ) {
-        const challenge = (await publicClient.readContract({
-          address: errand.guardian as Address,
-          abi: PASSKEY_ACCOUNT_ABI,
-          functionName: "computePasskeyChallenge",
-          args: [addrs.errandVault, 0n, callData],
-        })) as Hex;
+        // Before its first approval the account is only a counterfactual address with
+        // no code (the relayer deploys it), so compute the challenge locally at nonce 0,
+        // exactly as PasskeyGuardianAccount.computePasskeyChallenge would.
+        const accountCode = await publicClient.getCode({ address: errand.guardian as Address });
+        const challenge =
+          accountCode && accountCode !== "0x"
+            ? ((await publicClient.readContract({
+                address: errand.guardian as Address,
+                abi: PASSKEY_ACCOUNT_ABI,
+                functionName: "computePasskeyChallenge",
+                args: [addrs.errandVault, 0n, callData],
+              })) as Hex)
+            : keccak256(
+                encodePacked(
+                  ["address", "uint256", "uint256", "address", "uint256", "bytes32"],
+                  [
+                    errand.guardian as Address,
+                    BigInt(AEVUM_CHAIN_ID),
+                    0n,
+                    addrs.errandVault,
+                    0n,
+                    keccak256(callData),
+                  ]
+                )
+              );
 
         const webauthnSig = await signChallengeWithPasskey(
           passkey.credentialIdB64,
@@ -130,6 +149,8 @@ export default function BeneficiaryPage() {
             value: "0",
             data: callData,
             signature: webauthnSig,
+            // Lets the relayer verify this is a factory account and deploy it on first use.
+            passkey: { qx: passkey.qx, qy: passkey.qy, salt: passkey.salt },
           }),
         });
         const data = await res.json();

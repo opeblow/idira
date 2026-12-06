@@ -40,7 +40,7 @@ The Aevum blockchain (chain `44005`) is the sole source of truth for money. Off-
 
 ## Claim-to-Settlement Flow
 
-1. **Seal:** Sender creates a one-time `WOTS+` keypair locally (`src/lib/wots.ts`), computes `sealCommit = keccak256(pubSeed || pk[0..66])`, and signs an EIP-3009 `TransferWithAuthorization` for `tUSD8` (`name: "tUSD8", version: "2"`).
+1. **Seal:** Sender creates a one-time `WOTS+` keypair locally (`src/lib/wots.ts`), computes `sealCommit = keccak256(pubSeed || pk[0..66])`, and signs an EIP-3009 `ReceiveWithAuthorization` for `tUSD8` (`name: "tUSD8", version: "2"`). Its nonce is `ErrandVault.errandAuthNonce(params)`, a hash of every Errand setting, so the signature only funds those exact settings, and only the vault can redeem it.
 2. **Verify & Lock:** `/api/relay` submits `ErrandVault.createWithAuthorization(p, a)` as a legacy type-0 tx. `ErrandVault` checks `a.from == p.sender`, `a.to == vault`, `a.value == p.amount`, and verifies every payee is `Active` in `PayeeRegistry`.
 3. **Claim:** Payee calls `ErrandVault.claim(id, amount, invoiceRefHash)`.
    - If `amount <= guardianThreshold`, `ErrandVault` settles `tUSD8` directly to the payee in the same transaction.

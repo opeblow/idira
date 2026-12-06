@@ -99,6 +99,31 @@ export const PAYEE_REGISTRY_ABI = [
 export const ERRAND_VAULT_ABI = [
   {
     type: "function",
+    name: "errandAuthNonce",
+    stateMutability: "view",
+    inputs: [
+      {
+        name: "p",
+        type: "tuple",
+        components: [
+          { name: "sender", type: "address" },
+          { name: "guardian", type: "address" },
+          { name: "purpose", type: "bytes32" },
+          { name: "payeeCategory", type: "uint16" },
+          { name: "payees", type: "address[]" },
+          { name: "amount", type: "uint128" },
+          { name: "perClaimCap", type: "uint128" },
+          { name: "guardianThreshold", type: "uint128" },
+          { name: "expiry", type: "uint64" },
+          { name: "sealCommit", type: "bytes32" },
+          { name: "copOverride", type: "bytes32" },
+        ],
+      },
+    ],
+    outputs: [{ name: "", type: "bytes32" }],
+  },
+  {
+    type: "function",
     name: "createWithAuthorization",
     stateMutability: "nonpayable",
     inputs: [
@@ -375,6 +400,24 @@ export const AGENT_POLICY_ABI = [
       { name: "expiry", type: "uint64" },
     ],
     outputs: [],
+  },
+  {
+    type: "function",
+    name: "acceptSession",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "owner", type: "address" }],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "pendingSessions",
+    stateMutability: "view",
+    inputs: [{ name: "agentKey", type: "address" }],
+    outputs: [
+      { name: "owner", type: "address" },
+      { name: "x402BudgetCap", type: "uint128" },
+      { name: "expiry", type: "uint64" },
+    ],
   },
   {
     type: "function",

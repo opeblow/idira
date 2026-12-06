@@ -18,8 +18,8 @@ contract Tusd8ForkTest is Test {
     address internal constant REAL_TUSD8 = 0x456569838f1d43009A91ebA4263147Afd7233483;
     bytes32 internal constant EXPECTED_DOMAIN_SEPARATOR =
         0x7838e6c46f8f9874236c9747d9896552a03d22c7c3e701b198879de2cb658022;
-    bytes32 internal constant TRANSFER_WITH_AUTHORIZATION_TYPEHASH =
-        0x7c7c6cdb67a18743f49ec6fa9b35f50d52ed05cbed4cc592e13b44501c1a2267;
+    bytes32 internal constant RECEIVE_WITH_AUTHORIZATION_TYPEHASH =
+        keccak256("ReceiveWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)");
 
     IERC3009 public tusd8 = IERC3009(REAL_TUSD8);
     PayeeRegistry public registry;
@@ -67,15 +67,31 @@ contract Tusd8ForkTest is Test {
         WotsTestHelper.Keypair memory kp;
         uint256 id;
         {
-            bytes32 nonce = keccak256("fork-errand-nonce-1");
-            bytes32 pubSeed = keccak256(abi.encodePacked(sender, nonce, block.chainid, address(vault)));
+            bytes32 pubSeed = keccak256(abi.encodePacked(sender, keccak256("fork-seal-salt-1"), block.chainid, address(vault)));
             kp = WotsTestHelper.deriveKeypair(keccak256("fork-master"), pubSeed);
+
+            address[] memory payees = new address[](1);
+            payees[0] = school;
+            ErrandVault.ErrandParams memory params = ErrandVault.ErrandParams({
+                sender: sender,
+                guardian: guardian,
+                purpose: keccak256("SCHOOL_FEES"),
+                payeeCategory: 1,
+                payees: payees,
+                amount: errandAmt,
+                perClaimCap: 4_000_000,
+                guardianThreshold: 2_000_000,
+                expiry: uint64(block.timestamp + 30 days),
+                sealCommit: kp.sealCommit,
+                copOverride: bytes32(0)
+            });
+            bytes32 nonce = vault.errandAuthNonce(params);
 
             ErrandVault.Auth3009 memory auth;
             {
                 bytes32 structHash = keccak256(
                     abi.encode(
-                        TRANSFER_WITH_AUTHORIZATION_TYPEHASH,
+                        RECEIVE_WITH_AUTHORIZATION_TYPEHASH,
                         sender,
                         address(vault),
                         uint256(errandAmt),
@@ -99,26 +115,8 @@ contract Tusd8ForkTest is Test {
                 });
             }
 
-            address[] memory payees = new address[](1);
-            payees[0] = school;
-
             vm.prank(relayer);
-            id = vault.createWithAuthorization(
-                ErrandVault.ErrandParams({
-                    sender: sender,
-                    guardian: guardian,
-                    purpose: keccak256("SCHOOL_FEES"),
-                    payeeCategory: 1,
-                    payees: payees,
-                    amount: errandAmt,
-                    perClaimCap: 4_000_000,
-                    guardianThreshold: 2_000_000,
-                    expiry: uint64(block.timestamp + 30 days),
-                    sealCommit: kp.sealCommit,
-                    copOverride: bytes32(0)
-                }),
-                auth
-            );
+            id = vault.createWithAuthorization(params, auth);
         }
 
         assertEq(tusd8.balanceOf(address(vault)), errandAmt);

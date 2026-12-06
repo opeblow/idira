@@ -11,7 +11,7 @@
   <a href="https://nextjs.org"><img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white&style=flat-square"></a>
   <a href="https://react.dev"><img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white&style=flat-square"></a>
   <a href="https://www.typescriptlang.org"><img alt="TypeScript 5.7" src="https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white&style=flat-square"></a>
-  <a href="#testing-and-verification"><img alt="Foundry — 17 tests passing" src="https://img.shields.io/badge/Foundry-17%20tests%20passing-2D2D2D?style=flat-square"></a>
+  <a href="#testing-and-verification"><img alt="Foundry — 24 tests passing" src="https://img.shields.io/badge/Foundry-24%20tests%20passing-2D2D2D?style=flat-square"></a>
   <a href="#testing-and-verification"><img alt="Vitest — 4 tests passing" src="https://img.shields.io/badge/Vitest-4%20tests%20passing-6E9F18?logo=vitest&logoColor=white&style=flat-square"></a>
   <a href="https://explorer-test.qday.info"><img alt="Aevum Testnet 44005" src="https://img.shields.io/badge/Aevum%20Testnet-44005-24533F?style=flat-square"></a>
   <a href="https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483"><img alt="tUSD8 EIP-3009" src="https://img.shields.io/badge/tUSD8-EIP--3009-456569?style=flat-square"></a>
@@ -413,8 +413,8 @@ idira/
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Contract unit / fuzz | `forge test --no-match-contract Tusd8ForkTest` | **17 passed** — PasskeyGuardian (1), WotsVerifier (6), ErrandVault (9), invariants I-1..I-4 (1 suite, 64 runs / 2,048 calls, 0 reverts) |
-| Live `tUSD8` fork | `forge test --match-contract Tusd8ForkTest --fork-url https://rpc-test.qday.info --insecure` | **1 passed** — EIP-3009 `TransferWithAuthorization`; `reclaimSealed` measured at **381,328 gas** |
+| Contract unit / fuzz | `forge test --no-match-contract Tusd8ForkTest` | **24 passed** — PasskeyGuardian (1), WotsVerifier (6), ErrandVault (13), invariants I-1..I-4 (4, each 64 runs / 2,048 calls, 0 reverts) |
+| Live `tUSD8` fork | `forge test --match-contract Tusd8ForkTest --fork-url https://rpc-test.qday.info --insecure` | **1 passed** — EIP-3009 `ReceiveWithAuthorization`; `reclaimSealed` measured at **271,477 gas** |
 | Web unit | `npm run test` | **4 passed** (`src/lib/__tests__/crypto-and-cop.test.ts`) |
 | Types / lint | `npm run typecheck && npm run lint` | clean |
 | Production build | `npm run build` | succeeds (App Router pages + serverless routes) |

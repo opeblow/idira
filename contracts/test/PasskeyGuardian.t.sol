@@ -60,14 +60,28 @@ contract PasskeyGuardianTest is Test {
 
         uint256 errandId;
         {
-            bytes32 nonce = keccak256("ben1-nonce");
             WotsTestHelper.Keypair memory kp = WotsTestHelper.deriveKeypair(keccak256("s"), keccak256("p"));
             address[] memory payees = new address[](1);
             payees[0] = school;
 
+            ErrandVault.ErrandParams memory params = ErrandVault.ErrandParams({
+                sender: sender,
+                guardian: address(account),
+                purpose: keccak256("SCHOOL_FEES"),
+                payeeCategory: 1,
+                payees: payees,
+                amount: 4_200_000,
+                perClaimCap: 4_000_000,
+                guardianThreshold: 2_000_000,
+                expiry: uint64(block.timestamp + 30 days),
+                sealCommit: kp.sealCommit,
+                copOverride: bytes32(0)
+            });
+            bytes32 nonce = vault.errandAuthNonce(params);
+
             bytes32 structHash = keccak256(
                 abi.encode(
-                    tusd8.TRANSFER_WITH_AUTHORIZATION_TYPEHASH(),
+                    tusd8.RECEIVE_WITH_AUTHORIZATION_TYPEHASH(),
                     sender,
                     address(vault),
                     uint256(4_200_000),
@@ -80,19 +94,7 @@ contract PasskeyGuardianTest is Test {
             (uint8 v, bytes32 r, bytes32 s) = vm.sign(senderPk, digest);
 
             errandId = vault.createWithAuthorization(
-                ErrandVault.ErrandParams({
-                    sender: sender,
-                    guardian: address(account),
-                    purpose: keccak256("SCHOOL_FEES"),
-                    payeeCategory: 1,
-                    payees: payees,
-                    amount: 4_200_000,
-                    perClaimCap: 4_000_000,
-                    guardianThreshold: 2_000_000,
-                    expiry: uint64(block.timestamp + 30 days),
-                    sealCommit: kp.sealCommit,
-                    copOverride: bytes32(0)
-                }),
+                params,
                 ErrandVault.Auth3009({
                     from: sender,
                     to: address(vault),

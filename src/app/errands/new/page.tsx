@@ -15,11 +15,13 @@ import {
 import { QuantumSeal, SealStatusPill } from "@/components/QuantumSeal";
 import {
   AEVUM_CHAIN_ID,
-  TRANSFER_WITH_AUTHORIZATION_TYPES,
+  RECEIVE_WITH_AUTHORIZATION_TYPES,
   TUSD8_EIP712_DOMAIN,
   areContractsDeployed,
   getContractAddresses,
+  getPublicClient,
 } from "@/lib/chain";
+import { ERRAND_VAULT_ABI } from "@/lib/abis";
 import type { CopResult } from "@/lib/cop";
 import {
   CATEGORY_LABELS,
@@ -27,6 +29,7 @@ import {
   buildWhatsAppShareUrl,
   formatTusd8,
   parseTusd8,
+  purposeHashFromKey,
   shortenHash,
 } from "@/lib/format";
 import {
@@ -231,10 +234,36 @@ export default function NewErrandPage() {
       const now = Math.floor(Date.now() / 1000);
       const expiry = now + expiryDays * 86400;
       const validBefore = BigInt(now + 3600);
-      const authNonce = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+      const sealSalt = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
       const masterSeed = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
-      const pubSeed = computePubSeed(address, authNonce, AEVUM_CHAIN_ID, addrs.errandVault);
+      const pubSeed = computePubSeed(address, sealSalt, AEVUM_CHAIN_ID, addrs.errandVault);
       const kp = deriveWotsKeypair(masterSeed, pubSeed);
+
+      const copOverrideHash = overrideReason.trim()
+        ? keccak256(stringToBytes(overrideReason.trim()))
+        : ("0x0000000000000000000000000000000000000000000000000000000000000000" as Hex);
+
+      // These must match exactly what /api/relay submits, because the EIP-3009 nonce
+      // commits to every field: if anything differs the vault rejects the authorization.
+      const errandParams = {
+        sender: address,
+        guardian: guardianAddress as Address,
+        purpose: purposeHashFromKey(purposeKey),
+        payeeCategory: selectedPurpose.category,
+        payees: [selectedPayeeAddress as Address],
+        amount,
+        perClaimCap,
+        guardianThreshold,
+        expiry: BigInt(expiry),
+        sealCommit: kp.sealCommit,
+        copOverride: copOverrideHash,
+      };
+      const authNonce = await getPublicClient().readContract({
+        address: addrs.errandVault,
+        abi: ERRAND_VAULT_ABI,
+        functionName: "errandAuthNonce",
+        args: [errandParams],
+      });
 
       const recoveryJson = await encryptWotsRecovery(
         {
@@ -250,11 +279,12 @@ export default function NewErrandPage() {
       const storeKey = `idira-seal-${kp.sealCommit.toLowerCase()}`;
       localStorage.setItem(storeKey, recoveryJson);
 
-      // Sign EIP-3009 TransferWithAuthorization (gasless for sender!)
+      // Sign EIP-3009 ReceiveWithAuthorization (gasless for sender!). Only the vault
+      // can redeem it, and only together with the exact params above.
       const sig = await signTypedDataAsync({
         domain: TUSD8_EIP712_DOMAIN,
-        types: TRANSFER_WITH_AUTHORIZATION_TYPES,
-        primaryType: "TransferWithAuthorization",
+        types: RECEIVE_WITH_AUTHORIZATION_TYPES,
+        primaryType: "ReceiveWithAuthorization",
         message: {
           from: address,
           to: addrs.errandVault,
@@ -269,10 +299,6 @@ export default function NewErrandPage() {
       const s = `0x${sig.slice(66, 130)}` as Hex;
       const vRaw = parseInt(sig.slice(130, 132), 16);
       const v = vRaw < 27 ? vRaw + 27 : vRaw;
-
-      const copOverrideHash = overrideReason.trim()
-        ? keccak256(stringToBytes(overrideReason.trim()))
-        : ("0x0000000000000000000000000000000000000000000000000000000000000000" as Hex);
 
       const res = await fetch("/api/relay", {
         method: "POST",

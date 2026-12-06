@@ -80,6 +80,9 @@ contract ErrandVault is ReentrancyGuard {
     IWotsVerifier public immutable wotsVerifier;
     IAgentKeyCheck public immutable agentPolicy;
 
+    /// @notice Domain tag mixed into the EIP-3009 nonce so it commits to the full ErrandParams.
+    bytes32 public constant ERRAND_AUTH_TAG = keccak256("IDIRA_ERRAND_AUTH_V1");
+
     uint256 public nextErrandId = 1;
     uint256 public nextClaimId = 1;
     uint256 public totalOpenBalances;
@@ -166,7 +169,20 @@ contract ErrandVault is ReentrancyGuard {
     }
 
     /**
+     * @notice The EIP-3009 nonce a sender must sign to fund `p`.
+     * @dev Binding the nonce to every Errand setting means the signature authorizes
+     *      exactly these payees, caps, guardian, expiry and seal: a relayer (or anyone
+     *      who sees the signature) cannot pair it with different settings.
+     */
+    function errandAuthNonce(ErrandParams calldata p) public view returns (bytes32) {
+        return keccak256(abi.encode(ERRAND_AUTH_TAG, block.chainid, address(this), p));
+    }
+
+    /**
      * @notice Create and fund an Errand in a single gasless EIP-3009 authorization.
+     * @dev Uses receiveWithAuthorization, which the token only accepts from the payee
+     *      (this vault). The signed authorization therefore cannot be submitted to the
+     *      token directly to strand funds in the vault without an Errand record.
      */
     function createWithAuthorization(
         ErrandParams calldata p,
@@ -175,11 +191,12 @@ contract ErrandVault is ReentrancyGuard {
         if (a.from != p.sender || a.to != address(this) || a.value != p.amount) {
             revert AuthorizationMismatch();
         }
+        if (a.nonce != errandAuthNonce(p)) revert AuthorizationMismatch();
 
         id = _createErrandRecord(p);
 
         uint256 balBefore = tUSD8.balanceOf(address(this));
-        tUSD8.transferWithAuthorization(
+        tUSD8.receiveWithAuthorization(
             a.from,
             a.to,
             a.value,

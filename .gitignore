@@ -18,6 +18,7 @@ out/
 *.key
 
 # Local tools & OS
+.tools/
 .DS_Store
 Thumbs.db
 *.log

@@ -7,6 +7,7 @@ import {
   TUSD8_ADDRESS,
   areContractsDeployed,
   getContractAddresses,
+  getMissingContractAddresses,
   getRelayerWalletClient,
 } from "@/lib/chain";
 
@@ -23,6 +24,7 @@ export async function GET() {
     explorerUrl: AEVUM_EXPLORER_URL,
     tusd8: TUSD8_ADDRESS,
     deployed: areContractsDeployed(),
+    missingContractAddresses: getMissingContractAddresses(),
     contracts: { ...addrs, deploymentBlock: addrs.deploymentBlock.toString() },
     databaseConfigured: hasDatabase(),
     relayerConfigured: Boolean(relayer),

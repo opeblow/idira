@@ -55,7 +55,7 @@ export default async function ErrandsHomePage() {
           <p className="mt-1 text-[var(--ink)]">
             Deploy via <span className="font-mono-hash text-xs">contracts/script/Deploy.s.sol</span>{" "}
             with <span className="font-mono-hash text-xs">--legacy</span> and populate{" "}
-            <span className="font-mono-hash text-xs">NEXT_PUBLIC_ERRAND_VAULT_ADDRESS</span> in{" "}
+            all five <span className="font-mono-hash text-xs">NEXT_PUBLIC_*_ADDRESS</span> values in{" "}
             <span className="font-mono-hash text-xs">.env.local</span>. You can still test Confirmation
             of Payee, Invoice Intelligence, WOTS+ key generation, and the Errand Agent right now.
           </p>

@@ -242,15 +242,26 @@ Populate the printed addresses (`PayeeRegistry`, `WotsVerifier`, `AgentPolicy`, 
 Then register the demo institutions, because funding an Errand requires every payee to be `Active`
 in the registry with the matching category:
 
+For a live end-to-end claim demo, set at least the payee address for the category you plan to
+show to a wallet you control. The default `0x1111…` addresses are placeholders with no usable
+signing keys, so they can demonstrate registry matching but cannot submit claims. Use a different
+controlled wallet for each category you want to demonstrate, and fund each claiming wallet with
+testnet tQDAY for transaction gas.
+
 ```bash
 # contracts/.env also needs PAYEE_REGISTRY_ADDRESS=<printed PayeeRegistry address>
-# Optional: PAYEE_SCHOOL_ADDRESS, PAYEE_CLINIC_ADDRESS, PAYEE_PHARMACY_ADDRESS,
-#           PAYEE_LANDLORD_ADDRESS — point these at wallets you control for a live claim demo.
+# Set the PAYEE_*_ADDRESS values to wallets you control for a live claim demo.
 forge script script/Seed.s.sol:SeedScript \
   --rpc-url https://rpc-test.qday.info \
   --legacy \
   --broadcast
 ```
+
+After deploying and seeding, set the five contract addresses and `NEXT_PUBLIC_DEPLOYMENT_BLOCK`
+in the root `.env.local` and the hosting project's public environment. Configure
+`RELAYER_PRIVATE_KEY` as a server-only testnet secret for relayed sender and passkey actions.
+The deployment is configured when `GET /api/health` reports `deployed: true`, an empty
+`missingContractAddresses` list, and `relayerConfigured: true`.
 
 ## Architecture and Stack
 

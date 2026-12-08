@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error:
-            "Idira contracts are not deployed yet. Set NEXT_PUBLIC_ERRAND_VAULT_ADDRESS and deploy via contracts/script/Deploy.s.sol.",
+            "Idira is not fully configured. Deploy all five contracts via contracts/script/Deploy.s.sol and set their NEXT_PUBLIC_*_ADDRESS values.",
         },
         { status: 503 }
       );

@@ -32,8 +32,8 @@ export function ReceiptActions({
       <button
         type="button"
         onClick={handleShareWhatsApp}
-        className="cursor-pointer inline-flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-editorial hover:opacity-90"
-        style={{ backgroundColor: "var(--clay)", color: "#F7F5EF" }}
+        className="cursor-pointer inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-editorial hover:opacity-90"
+        style={{ backgroundColor: "var(--clay)", color: "#fff" }}
       >
         <Share2 className="h-4 w-4" />
         Share to family
@@ -41,7 +41,7 @@ export function ReceiptActions({
       <button
         type="button"
         onClick={() => window.print()}
-        className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-medium transition-editorial hover:opacity-80"
+        className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-sm font-medium transition-editorial hover:opacity-80"
         style={{ backgroundColor: "var(--paper)" }}
       >
         <Download className="h-4 w-4" />
@@ -50,7 +50,7 @@ export function ReceiptActions({
       <button
         type="button"
         onClick={() => void handleCopy()}
-        className="cursor-pointer rounded-md border px-3 py-2.5 text-xs font-mono-hash"
+        className="cursor-pointer rounded-full border px-3 py-2.5 text-xs font-mono-hash"
         style={{ backgroundColor: "var(--paper)" }}
       >
         {copied ? "Copied URL" : "Copy link"}

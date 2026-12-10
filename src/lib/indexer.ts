@@ -148,7 +148,8 @@ export const UNANCHORED_COP_REFERENCE: IndexedPayee[] = [
   },
 ];
 
-const CHUNK_SIZE = 5000n;
+// rpc-test.qday.info rejects eth_getLogs ranges wider than 1,000 blocks.
+const CHUNK_SIZE = 1000n;
 
 export async function syncEventsOnDemand(): Promise<{
   synced: boolean;

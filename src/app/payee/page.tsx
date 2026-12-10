@@ -147,14 +147,14 @@ export default function PayeeConsolePage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
         <div>
-          <p className="font-mono-hash text-xs uppercase tracking-[0.16em] text-[var(--muted)]">
-            PAYEE CONSOLE · INSTITUTIONAL PORTAL
+          <p className="eyebrow">
+            Payee console · for schools, clinics and landlords
           </p>
-          <h1 className="font-display mt-2 text-3xl font-semibold">
-            Claims &amp; Reconciliation
+          <h1 className="font-serif-display mt-1 text-4xl sm:text-5xl">
+            Claims &amp; <span className="font-voice">reconciliation</span>
           </h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
             Registered schools, clinics, pharmacies, and landlords submit claims directly from
@@ -184,8 +184,8 @@ export default function PayeeConsolePage() {
 
       {/* Claim form + Attack demo */}
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="rounded-2xl border p-6 lg:col-span-7" style={{ backgroundColor: "var(--paper-elevated)" }}>
-          <h2 className="font-semibold">Submit a claim (ERR-2)</h2>
+        <section className="card p-6 lg:col-span-7">
+          <h2 className="font-semibold">Claim against an Errand</h2>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-medium">Errand ID</label>
@@ -193,7 +193,7 @@ export default function PayeeConsolePage() {
                 type="text"
                 value={claimErrandId}
                 onChange={(e) => setClaimErrandId(e.target.value)}
-                className="mt-1.5 w-full rounded-md border px-3 py-2 font-mono-hash text-sm"
+                className="mt-1.5 w-full rounded-full border px-3 py-2 font-mono-hash text-sm"
                 style={{ backgroundColor: "var(--paper)" }}
               />
             </div>
@@ -203,7 +203,7 @@ export default function PayeeConsolePage() {
                 type="text"
                 value={claimAmount}
                 onChange={(e) => setClaimAmount(e.target.value)}
-                className="mt-1.5 w-full rounded-md border px-3 py-2 font-mono-hash text-sm"
+                className="mt-1.5 w-full rounded-full border px-3 py-2 font-mono-hash text-sm"
                 style={{ backgroundColor: "var(--paper)" }}
               />
             </div>
@@ -213,7 +213,7 @@ export default function PayeeConsolePage() {
                 type="text"
                 value={invoiceRef}
                 onChange={(e) => setInvoiceRef(e.target.value)}
-                className="mt-1.5 w-full rounded-md border px-3 py-2 font-mono-hash text-sm"
+                className="mt-1.5 w-full rounded-full border px-3 py-2 font-mono-hash text-sm"
                 style={{ backgroundColor: "var(--paper)" }}
               />
             </div>
@@ -223,8 +223,8 @@ export default function PayeeConsolePage() {
             type="button"
             disabled={busy}
             onClick={() => void handleSubmitClaim()}
-            className="cursor-pointer mt-4 inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-medium"
-            style={{ backgroundColor: "var(--ink)", color: "var(--paper)" }}
+            className="cursor-pointer mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium"
+            style={{ backgroundColor: "var(--forest)", color: "#fff" }}
           >
             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             Submit claim to ErrandVault
@@ -235,7 +235,7 @@ export default function PayeeConsolePage() {
           )}
         </section>
 
-        <section className="rounded-2xl border p-6 lg:col-span-5" style={{ backgroundColor: "var(--paper-elevated)" }}>
+        <section className="card p-6 lg:col-span-5">
           <h2 className="flex items-center gap-2 font-semibold">
             <ShieldAlert className="h-4 w-4 text-[var(--clay)]" />
             Test 3-layer fraud refusal
@@ -248,7 +248,7 @@ export default function PayeeConsolePage() {
             type="button"
             disabled={busy}
             onClick={() => void handleSimulateAttackRefusal()}
-            className="cursor-pointer mt-4 rounded-md border px-4 py-2 text-xs font-medium"
+            className="cursor-pointer mt-4 rounded-full border px-4 py-2 text-xs font-medium"
             style={{ borderColor: "var(--clay)", color: "var(--clay)", backgroundColor: "var(--clay-soft)" }}
           >
             Simulate fake bursar claim
@@ -261,16 +261,16 @@ export default function PayeeConsolePage() {
 
       {/* Registry Directory */}
       <section className="mt-10">
-        <h2 className="font-display text-xl font-semibold">PayeeRegistry Directory (PAY-1)</h2>
+        <h2 className="text-xl font-semibold">Verified payee registry</h2>
         <div className="mt-3 overflow-x-auto rounded-xl border">
           <table className="w-full text-left text-xs">
             <thead style={{ backgroundColor: "var(--paper-elevated)" }}>
               <tr className="border-b">
-                <th className="px-4 py-3 font-mono-hash uppercase">Legal Name</th>
-                <th className="px-4 py-3 font-mono-hash uppercase">Category</th>
-                <th className="px-4 py-3 font-mono-hash uppercase">Address</th>
-                <th className="px-4 py-3 font-mono-hash uppercase">Status</th>
-                <th className="px-4 py-3 font-mono-hash uppercase">Source</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Legal Name</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Category</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Address</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Status</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Source</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -304,11 +304,11 @@ export default function PayeeConsolePage() {
       {/* Reconciliation table + CSV */}
       <section className="mt-10">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold">Payouts &amp; Reconciliation</h2>
+          <h2 className="text-xl font-semibold">Payouts &amp; Reconciliation</h2>
           <button
             type="button"
             onClick={exportCsv}
-            className="cursor-pointer inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium"
+            className="cursor-pointer inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -318,12 +318,12 @@ export default function PayeeConsolePage() {
           <table className="w-full text-left text-xs">
             <thead style={{ backgroundColor: "var(--paper-elevated)" }}>
               <tr className="border-b">
-                <th className="px-4 py-3 font-mono-hash uppercase">Claim</th>
-                <th className="px-4 py-3 font-mono-hash uppercase">Errand</th>
-                <th className="px-4 py-3 font-mono-hash uppercase">Amount</th>
-                <th className="px-4 py-3 font-mono-hash uppercase">Invoice Hash</th>
-                <th className="px-4 py-3 font-mono-hash uppercase">Status</th>
-                <th className="px-4 py-3 font-mono-hash uppercase">Tx</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Claim</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Errand</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Amount</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Invoice Hash</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Status</th>
+                <th className="px-4 py-3 text-xs font-semibold text-[var(--muted)]">Tx</th>
               </tr>
             </thead>
             <tbody className="divide-y">

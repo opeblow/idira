@@ -192,110 +192,95 @@ export default function BeneficiaryPage() {
   const pendingClaims = claims.filter((c) => c.status === "Pending");
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <p className="font-mono-hash text-xs uppercase tracking-[0.16em] text-[var(--muted)]">
-        BENEFICIARY VIEW · NO WALLET REQUIRED
-      </p>
-      <h1 className="font-display mt-2 text-3xl font-semibold">Reserved for you</h1>
-      <p className="mt-1 text-sm text-[var(--muted)]">
-        See what money is set aside and approve releases above the threshold with Face ID or
-        fingerprint.
+    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
+      <p className="eyebrow">Approvals · no wallet or app needed</p>
+      <h1 className="font-serif-display mt-1 text-4xl sm:text-5xl">
+        Money set aside <span className="font-voice">for your family</span>
+      </h1>
+      <p className="mt-3 text-[var(--muted)]">
+        See what has been reserved, and approve larger payments with Face ID or your fingerprint.
       </p>
 
-      {/* Passkey setup card (BEN-1) */}
-      <section className="mt-6 rounded-2xl border p-5" style={{ backgroundColor: "var(--paper-elevated)" }}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 font-semibold">
-              <Fingerprint className="h-4 w-4 text-[var(--moss)]" />
-              ERC-4337 Passkey Guardian
+      {/* Passkey */}
+      <section className="card-forest mt-7 p-6">
+        <div className="flex items-start gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ backgroundColor: "var(--lime)", color: "var(--lime-ink)" }}>
+            <Fingerprint className="h-6 w-6" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold text-white">
+              {passkey ? "Your Face ID guardian is ready" : "Set up Face ID approvals"}
             </h2>
-            <p className="mt-1 text-xs text-[var(--muted)]">
+            <p className="mt-1 text-sm" style={{ color: "rgba(233,243,236,0.8)" }}>
               {passkey
-                ? `Active passkey bound (${passkey.guardianAddress ? shortenHash(passkey.guardianAddress, 6, 4) : "local device key"})`
-                : "No seed phrase and no extension. Create a device passkey in one tap."}
+                ? "Approvals are signed by this device's passkey. Nothing to remember."
+                : "One tap creates a passkey on this phone. No seed phrase, no extension."}
             </p>
+            {passkey?.guardianAddress && (
+              <p className="font-mono-hash mt-3 break-all text-[11px]" style={{ color: "rgba(233,243,236,0.7)" }}>
+                Guardian account {passkey.guardianAddress}
+              </p>
+            )}
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleCreatePasskey()}
-            className="cursor-pointer rounded-md px-4 py-2 text-xs font-medium"
-            style={{ backgroundColor: "var(--ink)", color: "var(--paper)" }}
-          >
-            {passkey ? "Rotate passkey" : "Create passkey"}
-          </button>
         </div>
+        <button type="button" disabled={busy} onClick={() => void handleCreatePasskey()} className={`btn mt-5 w-full ${passkey ? "btn-ghost" : "btn-lime"}`}>
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+          {passkey ? "Replace passkey" : "Create my passkey"}
+        </button>
         {passkey?.guardianAddress && (
-          <p className="mt-3 font-mono-hash text-[11px] text-[var(--muted)]">
-            Guardian Smart Account: {passkey.guardianAddress}
+          <p className="mt-3 text-center text-xs" style={{ color: "rgba(233,243,236,0.7)" }}>
+            Share this guardian address with the sender so they can name you on an Errand.
           </p>
         )}
       </section>
 
       {statusMsg && (
-        <div className="mt-4 rounded-xl border p-4 font-mono-hash text-xs" style={{ backgroundColor: "var(--paper-elevated)" }}>
+        <div role="status" className="font-mono-hash mt-4 break-all rounded-2xl border p-4 text-xs" style={{ backgroundColor: "var(--paper-elevated)" }}>
           {statusMsg}
         </div>
       )}
 
       {/* Pending approvals */}
-      <section className="mt-8">
-        <h2 className="font-display text-xl font-semibold">
-          Claims waiting for your approval ({pendingClaims.length})
-        </h2>
+      <section className="mt-9">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold">Waiting for you</h2>
+          <span className={`pill ${pendingClaims.length ? "pill-amber" : "pill-neutral"}`}>{pendingClaims.length}</span>
+        </div>
         {pendingClaims.length === 0 ? (
-          <p className="mt-3 rounded-xl border p-5 text-sm text-[var(--muted)]">
-            No pending claims right now. Claims above an Errand&apos;s guardian threshold appear
-            here for one-tap approval.
-          </p>
+          <div className="card mt-3 flex items-center gap-3 p-5 text-sm text-[var(--muted)]">
+            <CheckCircle2 className="h-5 w-5 shrink-0" style={{ color: "var(--moss)" }} />
+            Nothing to approve. Large claims show up here for a one-tap decision.
+          </div>
         ) : (
           <div className="mt-3 space-y-3">
             {pendingClaims.map((c) => (
-              <div
-                key={c.claimId}
-                className="rounded-xl border p-5"
-                style={{ backgroundColor: "var(--paper-elevated)" }}
-              >
+              <div key={c.claimId} className="card animate-rise p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-mono-hash text-xs text-[var(--muted)]">
-                      CLAIM #{c.claimId} · ERRAND #{c.errandId}
-                    </p>
-                    <p className="tabular-nums-hero mt-1 text-2xl font-semibold">
-                      {formatTusd8(c.amount)}
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--muted)]">
-                      Requested by {shortenHash(c.payee, 6, 4)}
+                    <span className="pill pill-amber">
+                      <ShieldAlert className="h-3 w-3" />
+                      Needs your approval
+                    </span>
+                    <p className="tabular-nums-hero mt-3 text-4xl font-semibold">{formatTusd8(c.amount)}</p>
+                    <p className="mt-1 text-sm text-[var(--muted)]">
+                      Requested by {shortenHash(c.payee, 6, 4)} · Errand #{c.errandId}
                     </p>
                   </div>
-                  <ShieldAlert className="h-5 w-5 text-[var(--clay)]" />
                 </div>
-
-                <div className="mt-4 flex gap-3">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handlePasskeyDecision(c, true)}
-                    className="cursor-pointer inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-4 py-2.5 text-xs font-medium"
-                    style={{ backgroundColor: "var(--moss)", color: "#F7F5EF" }}
-                  >
-                    {busy ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    )}
-                    Approve with passkey
+                <div className="mt-5 grid grid-cols-[1fr_auto] gap-2.5">
+                  <button type="button" disabled={busy} onClick={() => void handlePasskeyDecision(c, true)} className="btn btn-primary" style={{ padding: "1rem" }}>
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Fingerprint className="h-4 w-4" />}
+                    Approve with Face ID
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void handlePasskeyDecision(c, false)}
-                    className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-md border px-4 py-2.5 text-xs font-medium"
-                    style={{ borderColor: "var(--clay)", color: "var(--clay)" }}
+                    className="btn"
+                    style={{ backgroundColor: "var(--clay-soft)", color: "var(--clay)", padding: "1rem 1.25rem" }}
                   >
-                    <XCircle className="h-3.5 w-3.5" />
-                    Reject
+                    <XCircle className="h-4 w-4" />
+                    Decline
                   </button>
                 </div>
               </div>
@@ -305,41 +290,30 @@ export default function BeneficiaryPage() {
       </section>
 
       {/* Reserved Errands */}
-      <section className="mt-8">
-        <h2 className="font-display text-xl font-semibold">Reserved envelopes</h2>
+      <section className="mt-9">
+        <h2 className="text-xl font-semibold">Reserved</h2>
         <div className="mt-3 space-y-3">
           {errands.length === 0 ? (
-            <p className="rounded-xl border p-5 text-sm text-[var(--muted)]">
-              No envelopes indexed yet.
-            </p>
+            <div className="card p-5 text-sm text-[var(--muted)]">Nothing has been set aside yet.</div>
           ) : (
             errands.map((e) => {
               const init = BigInt(e.initialAmount);
               const bal = BigInt(e.balance);
               const spentPct = init > 0n ? Number(((init - bal) * 100n) / init) : 0;
               return (
-                <div
-                  key={e.id}
-                  className="rounded-xl border p-5"
-                  style={{ backgroundColor: "var(--paper-elevated)" }}
-                >
-                  <div className="flex items-center justify-between">
-                    <p className="font-voice text-xl">{e.purposeLabel}</p>
-                    <span className="font-mono-hash text-xs text-[var(--muted)]">
-                      Expires {new Date(e.expiry * 1000).toLocaleDateString()}
+                <div key={e.id} className="card p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="font-serif-display text-2xl">{e.purposeLabel}</p>
+                    <span className="text-xs text-[var(--muted)]">
+                      until {new Date(e.expiry * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                     </span>
                   </div>
                   <p className="tabular-nums-hero mt-2 text-2xl font-semibold">
                     {formatTusd8(e.balance)}{" "}
-                    <span className="text-sm font-normal text-[var(--muted)]">
-                      remaining of {formatTusd8(e.initialAmount)}
-                    </span>
+                    <span className="text-sm font-normal text-[var(--muted)]">left of {formatTusd8(e.initialAmount)}</span>
                   </p>
-                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: "var(--paper)" }}>
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${spentPct}%`, backgroundColor: "var(--moss)" }}
-                    />
+                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: "var(--paper-sunk)" }}>
+                    <div className="h-full rounded-full" style={{ width: `${spentPct}%`, backgroundColor: "var(--moss)" }} />
                   </div>
                 </div>
               );

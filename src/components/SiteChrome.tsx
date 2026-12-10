@@ -352,6 +352,7 @@ export function SiteFooter() {
           <p className="font-mono-hash uppercase tracking-wider text-[var(--muted)]">Trust</p>
           <ul className="mt-2.5 space-y-1.5">
             <li><Link href="/privacy" className="hover:underline">Privacy</Link></li>
+            <li><Link href="/terms" className="hover:underline">Terms of use</Link></li>
             <li><Link href="/cookies" className="hover:underline">Cookie details</Link></li>
             <li><Link href="/security" className="hover:underline">Security</Link></li>
           </ul>

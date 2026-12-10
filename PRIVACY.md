@@ -9,11 +9,17 @@ service, and test tokens have no monetary value.
 - **Wallet and on-chain activity:** connecting a wallet exposes its public address to the
   browser application. If you choose to submit a transaction, its contents and sender
   address become public and permanent on the testnet.
+- **Wallet sign-in:** SIWE challenges are stored for at most five minutes and marked used
+  after verification. A random 12-hour session token is sent in an HttpOnly cookie; only
+  its SHA-256 hash, wallet address, chain ID, and expiry are stored in Postgres. Sign-out
+  revokes the server-side session. HMAC-hashed rate-limit identifiers are also stored;
+  raw client IP addresses are not stored by this feature.
 - **Errand and claim data:** the application reads public contract events and may index
   Errands, payees, claims, transaction hashes, and related status data in a configured
-  Postgres database. When no database is configured, the application uses an in-memory
-  fallback. Invoice references may be stored in hashed form on-chain; the optional
-  database index can also contain a plain invoice reference when supplied by a payee.
+  Postgres database. The in-memory fallback supports local read-only/demo behavior only;
+  wallet sign-in, abuse controls, and durable production indexing require Postgres. Invoice
+  references may be stored in hashed form on-chain; the database index can also contain a
+  plain invoice reference when supplied by a payee.
 - **Local browser storage:** the application stores the theme preference, guardian
   credential metadata, and encrypted WOTS+ recovery data in browser local storage.
   WebAuthn private keys are managed by the browser or device authenticator. Clearing
@@ -29,8 +35,9 @@ service, and test tokens have no monetary value.
 
 ## Cookies, analytics, and service providers
 
-The application does not currently implement first-party analytics or advertising
-trackers. It uses browser local storage for the features described above. Wallet
+The application sets one essential sign-in cookie and does not currently implement
+first-party analytics or advertising trackers. It also uses browser local storage for the
+features described above. Wallet
 connectors, the configured RPC endpoint, database host, AI provider, payment facilitator,
 and deployment host may process data as part of their services under their own privacy
 notices and retention practices.

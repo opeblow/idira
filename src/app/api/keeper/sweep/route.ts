@@ -8,17 +8,24 @@ import {
 } from "@/lib/chain";
 import { explorerTxUrl } from "@/lib/format";
 import { listErrands, syncEventsOnDemand } from "@/lib/indexer";
+import { cleanupAuthStorage } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 async function runKeeperSweep(req: Request) {
   const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = req.headers.get("authorization");
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  if (!secret) {
+    return NextResponse.json(
+      { error: "CRON_SECRET must be configured before the keeper endpoint can run." },
+      { status: 503 }
+    );
   }
+  const auth = req.headers.get("authorization");
+  if (auth !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  await cleanupAuthStorage().catch(() => null);
 
   if (!areContractsDeployed()) {
     return NextResponse.json({

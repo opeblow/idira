@@ -276,10 +276,10 @@ The deployment is configured when `GET /api/health` reports `deployed: true`, an
 | Layer | Technologies | Responsibility |
 | --- | --- | --- |
 | Web client | Next.js 15 App Router, React 19, TypeScript 5.7, Tailwind CSS | Sender, beneficiary, payee, agent, ledger, and receipt experiences. |
-| Wallet and cryptography | `viem`, `wagmi`, WebAuthn P-256, client-side WOTS+ | Wallet connection, typed authorization, passkey proof, and one-time recovery material. |
-| API | Next.js route handlers, Zod | Confirmation of Payee, invoice extraction, relaying, indexing, keeper, and draft-only agent routes. |
+| Wallet and cryptography | `viem`, `wagmi`, SIWE, WebAuthn P-256, client-side WOTS+ | Wallet sessions, typed authorization, passkey proof, and one-time recovery material. |
+| API | Next.js route handlers, Zod, HttpOnly sessions, database-backed rate limits | Confirmation of Payee, invoice extraction, relaying, indexing, keeper, and draft-only agent routes. |
 | Smart contracts | Solidity 0.8.24, Foundry, OpenZeppelin 5.1.0 | Enforce payee, claim, guardian, expiry, and recovery rules on Aevum Testnet. |
-| Data and operations | Aevum JSON-RPC, optional Neon Postgres, Drizzle, Vercel Cron | Read chain events, cache derived views, and trigger permissionless expiry sweeps. |
+| Data and operations | Aevum JSON-RPC, Neon Postgres, Drizzle, Vercel Cron | Persist wallet sessions, rate limits, chain indexes, and trigger permissionless expiry sweeps. |
 | Optional AI | Google Gemini API, deterministic local fallback | Extract invoice fields or propose a human-reviewed Errand draft. |
 
 ### Trust boundaries
@@ -439,8 +439,11 @@ Copy `.env.example` to `.env.local` for the web app. Foundry reads a separate, g
 | `NEXT_PUBLIC_ERRAND_VAULT_ADDRESS` et al. | Next.js (client) | Deployed contract addresses; `areContractsDeployed()` gates live actions |
 | `NEXT_PUBLIC_DEPLOYMENT_BLOCK` | Next.js / indexer | First block for `eth_getLogs` scanning |
 | `AEVUM_RPC_URL` | server routes | Aevum Testnet RPC (`https://rpc-test.qday.info`) |
-| `DATABASE_URL` | indexer | Neon Postgres cache; falls back to in-memory when unset |
+| `DATABASE_URL` | sessions / API / indexer | Required Neon Postgres for wallet sessions, rate limits, and durable indexing |
+| `APP_ORIGIN` | wallet authentication | Exact public origin used to bind SIWE messages; required in production |
+| `RATE_LIMIT_SECRET` | API routes | Optional HMAC key for pseudonymous rate-limit identifiers; defaults to the server-side database URL |
 | `RELAYER_PRIVATE_KEY` | `/api/relay` | Serverless relayer (testnet only; never expose to the client) |
+| `CRON_SECRET` | `/api/keeper/sweep` | Required bearer secret for the automated sweep endpoint |
 | `ATTESTOR_PRIVATE_KEY` | payee registration | Attestor key for registry writes |
 | `GEMINI_API_KEY` | AI routes | Optional Invoice Intelligence / Agent; deterministic fallback when unset |
 | `X402_PAY_TO_ADDRESS`, `X402_FACILITATOR_URL` | `/api/cop/verify` | Optional x402 payment gate for the CoP oracle |

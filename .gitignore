@@ -4,7 +4,7 @@ contracts/lib/
 contracts/cache/
 contracts/out/
 contracts/broadcast/
-
+production/
 # Next.js
 .next/
 out/

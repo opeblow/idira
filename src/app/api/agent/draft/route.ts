@@ -12,6 +12,8 @@ import {
 import { runConfirmationOfPayee } from "@/lib/cop";
 import { listPayees, saveAgentDraft } from "@/lib/indexer";
 import { agentDraftRequestSchema } from "@/lib/schemas";
+import { getAppOrigin, getWalletSession, isSameOriginRequest } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -178,6 +180,25 @@ export async function POST(req: Request) {
       );
     }
 
+    const origin = getAppOrigin();
+    if (!origin || !isSameOriginRequest(req, origin)) {
+      return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+    }
+    const session = await getWalletSession(req);
+    if (!session) {
+      return NextResponse.json({ error: "Sign in with your wallet to create and save Errand drafts." }, { status: 401 });
+    }
+    if (parsed.data.sender && parsed.data.sender.toLowerCase() !== session.address) {
+      return NextResponse.json({ error: "Draft sender must match the signed-in wallet." }, { status: 403 });
+    }
+    const rate = await checkRateLimit(`agent:${session.address}`, 20, 60 * 60);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Draft limit reached. Try again later." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+      );
+    }
+
     const candidates = await listPayees();
     let proposed = buildHeuristicDrafts(parsed.data.prompt, candidates);
     let modelUsed = "deterministic-policy-planner";
@@ -242,7 +263,7 @@ export async function POST(req: Request) {
 
     await saveAgentDraft({
       draftId,
-      author: "agent",
+      author: `agent:${session.address}`,
       paramsJson: proposed,
       citations: proposed.map((d) => d.citation),
       diffText,

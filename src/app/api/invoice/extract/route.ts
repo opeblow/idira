@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { invoiceExtractedSchema } from "@/lib/schemas";
+import { hasDatabase } from "@/db";
+import { checkRateLimit, getRateLimitIdentity } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +13,19 @@ const INJECTION_PATTERNS = [
   /system\s*prompt/i,
   /new\s+account\s*:/i,
 ];
+
+const invoiceRequestSchema = z
+  .object({
+    text: z.string().max(4000).optional(),
+    fileBase64: z.string().max(4_194_304).optional(),
+    mimeType: z
+      .enum(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"])
+      .optional(),
+  })
+  .refine(
+    (body) => Boolean(body.fileBase64) === Boolean(body.mimeType),
+    "Uploaded file data and MIME type must be provided together."
+  );
 
 function detectPromptInjection(text: string): string | undefined {
   for (const re of INJECTION_PATTERNS) {
@@ -76,14 +92,40 @@ function deterministicLocalExtract(text: string) {
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as {
-      text?: string;
-      fileBase64?: string;
-      mimeType?: string;
-    };
+    const parsedBody = invoiceRequestSchema.safeParse(await req.json());
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        { error: "Invalid invoice input", issues: parsedBody.error.flatten() },
+        { status: 400 }
+      );
+    }
+    const body = parsedBody.data;
 
     const rawText = (body.text ?? "").trim();
     const apiKey = process.env.GEMINI_API_KEY;
+
+    if (apiKey) {
+      if (!hasDatabase()) {
+        return NextResponse.json(
+          { error: "AI invoice extraction requires DATABASE_URL for session and abuse protection." },
+          { status: 503 }
+        );
+      }
+      const rate = await checkRateLimit(`invoice:${getRateLimitIdentity(req)}`, 20, 60 * 60);
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { error: "Invoice extraction limit reached. Try again later." },
+          { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+        );
+      }
+    }
+
+    if (!rawText && body.fileBase64 && !apiKey) {
+      return NextResponse.json(
+        { error: "Image extraction requires GEMINI_API_KEY. Paste invoice text to use local extraction." },
+        { status: 503 }
+      );
+    }
 
     if (apiKey && (rawText || body.fileBase64)) {
       try {
@@ -148,16 +190,21 @@ export async function POST(req: Request) {
       }
     }
 
-    if (!rawText && !body.fileBase64) {
+    if (!rawText && body.fileBase64) {
+      return NextResponse.json(
+        { error: "Image extraction failed. Try a smaller supported file or paste the invoice text." },
+        { status: 502 }
+      );
+    }
+
+    if (!rawText) {
       return NextResponse.json(
         { error: "Provide invoice text or an uploaded image/PDF." },
         { status: 400 }
       );
     }
 
-    const fallback = deterministicLocalExtract(
-      rawText || "Greenfield College Ltd\nTerm 2 School Fees\nTotal: 4.20 tUSD8\nInvoice: INV-0419"
-    );
+    const fallback = deterministicLocalExtract(rawText);
     return NextResponse.json({ ok: true, extracted: fallback });
   } catch (err) {
     return NextResponse.json(

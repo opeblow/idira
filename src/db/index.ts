@@ -113,5 +113,40 @@ export async function ensureDbSchema(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS siwe_challenges (
+      nonce TEXT PRIMARY KEY,
+      address TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      expires_at TIMESTAMPTZ NOT NULL,
+      consumed_at TIMESTAMPTZ
+    );
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS siwe_challenges_address_created_idx
+    ON siwe_challenges (address, created_at DESC);
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      token_hash TEXT PRIMARY KEY,
+      address TEXT NOT NULL,
+      chain_id INTEGER NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      expires_at TIMESTAMPTZ NOT NULL,
+      revoked_at TIMESTAMPTZ
+    );
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS user_sessions_address_idx
+    ON user_sessions (address);
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS api_rate_limits (
+      key TEXT PRIMARY KEY,
+      window_started_at TIMESTAMPTZ NOT NULL,
+      request_count INTEGER NOT NULL
+    );
+  `;
   schemaInitialized = true;
 }

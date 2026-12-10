@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
+import { useAccount, useConnect, useDisconnect, useSignMessage, useSwitchChain } from "wagmi";
 import { Moon, Sun, Wallet, ShieldCheck, AlertTriangle } from "lucide-react";
-import { aevumTestnet, areContractsDeployed } from "@/lib/chain";
+import { AEVUM_CHAIN_ID, aevumTestnet, areContractsDeployed } from "@/lib/chain";
 import { shortenHash } from "@/lib/format";
 
 const NAV_ITEMS = [
@@ -52,8 +52,12 @@ export function SiteHeader() {
   const { address, chainId, isConnected } = useAccount();
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
+  const { signMessageAsync } = useSignMessage();
   const { switchChain } = useSwitchChain();
   const deployed = areContractsDeployed();
+  const [sessionAddress, setSessionAddress] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -63,6 +67,10 @@ export function SiteHeader() {
       (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.classList.toggle("dark", prefersDark);
     setDark(prefersDark);
+    void fetch("/api/auth/session", { cache: "no-store" })
+      .then(async (res) => (res.ok ? res.json() : null))
+      .then((data) => setSessionAddress(data?.authenticated ? data.address : null))
+      .catch(() => setSessionAddress(null));
   }, []);
 
   function toggleTheme() {
@@ -70,6 +78,54 @@ export function SiteHeader() {
     setDark(next);
     document.documentElement.classList.toggle("dark", next);
     localStorage.setItem("idira-theme", next ? "dark" : "light");
+  }
+
+  async function signIn() {
+    if (!address) return;
+    if (chainId !== AEVUM_CHAIN_ID) {
+      setAuthMessage(`Switch to Aevum Testnet (chain ${AEVUM_CHAIN_ID}) before signing in.`);
+      return;
+    }
+
+    setAuthBusy(true);
+    setAuthMessage(null);
+    try {
+      const challengeResponse = await fetch("/api/auth/nonce", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address, chainId }),
+      });
+      const challenge = await challengeResponse.json();
+      if (!challengeResponse.ok) throw new Error(challenge.error || "Could not start wallet sign-in.");
+
+      const signature = await signMessageAsync({ message: challenge.message });
+      const verifyResponse = await fetch("/api/auth/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address, message: challenge.message, signature }),
+      });
+      const verified = await verifyResponse.json();
+      if (!verifyResponse.ok) throw new Error(verified.error || "Wallet sign-in failed.");
+      setSessionAddress(verified.address);
+    } catch (err) {
+      setAuthMessage(err instanceof Error ? err.message : "Wallet sign-in failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function signOut() {
+    setAuthBusy(true);
+    setAuthMessage(null);
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Could not end the wallet session.");
+      setSessionAddress(null);
+    } catch (err) {
+      setAuthMessage(err instanceof Error ? err.message : "Sign out failed.");
+    } finally {
+      setAuthBusy(false);
+    }
   }
 
   return (
@@ -155,6 +211,24 @@ export function SiteHeader() {
                 <Wallet className="h-3.5 w-3.5" />
                 {shortenHash(address, 4, 4)}
               </button>
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() =>
+                  sessionAddress?.toLowerCase() === address.toLowerCase()
+                    ? void signOut()
+                    : void signIn()
+                }
+                className="cursor-pointer rounded-md border px-2.5 py-1.5 text-xs font-medium transition-editorial hover:opacity-80 disabled:opacity-50"
+                style={{ borderColor: "var(--rule)", backgroundColor: "var(--paper-elevated)" }}
+                aria-label={sessionAddress?.toLowerCase() === address.toLowerCase() ? "Sign out" : "Sign in with wallet"}
+              >
+                {authBusy
+                  ? "Signing…"
+                  : sessionAddress?.toLowerCase() === address.toLowerCase()
+                    ? "Sign out"
+                    : "Sign in"}
+              </button>
             </div>
           ) : (
             <button
@@ -167,8 +241,24 @@ export function SiteHeader() {
               Connect wallet
             </button>
           )}
+          {mounted && sessionAddress && !isConnected && (
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={() => void signOut()}
+              className="cursor-pointer rounded-md border px-2.5 py-1.5 text-xs font-medium"
+              style={{ borderColor: "var(--rule)", backgroundColor: "var(--paper-elevated)" }}
+            >
+              Sign out {shortenHash(sessionAddress, 4, 4)}
+            </button>
+          )}
         </div>
       </div>
+      {authMessage && (
+        <p className="mx-auto max-w-6xl px-4 pb-2 text-xs text-[var(--clay)] sm:px-6" role="status" aria-live="polite">
+          {authMessage}
+        </p>
+      )}
 
       {/* Mobile nav strip */}
       <div className="flex gap-1 overflow-x-auto border-t px-4 py-2 md:hidden" style={{ borderColor: "var(--rule)" }}>
@@ -256,6 +346,14 @@ export function SiteFooter() {
                 Node &amp; contract status
               </Link>
             </li>
+          </ul>
+        </div>
+        <div>
+          <p className="font-mono-hash uppercase tracking-wider text-[var(--muted)]">Trust</p>
+          <ul className="mt-2.5 space-y-1.5">
+            <li><Link href="/privacy" className="hover:underline">Privacy</Link></li>
+            <li><Link href="/cookies" className="hover:underline">Cookie details</Link></li>
+            <li><Link href="/security" className="hover:underline">Security</Link></li>
           </ul>
         </div>
       </div>

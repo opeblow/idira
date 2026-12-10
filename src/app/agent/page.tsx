@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useAccount } from "wagmi";
 import { Bot, Loader2, Lock } from "lucide-react";
 
 interface AgentDraftItem {
@@ -19,6 +20,7 @@ interface AgentDraftItem {
 }
 
 export default function AgentPage() {
+  const { address } = useAccount();
   const [prompt, setPrompt] = useState(
     "Pay Tunde's fees every term at Greenfield, and up to $1.50 a month for his inhaler at any registered pharmacy in Ikorodu."
   );
@@ -39,7 +41,7 @@ export default function AgentPage() {
       const res = await fetch("/api/agent/draft", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, sender: address }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Agent failed");

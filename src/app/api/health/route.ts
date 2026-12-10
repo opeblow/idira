@@ -10,6 +10,7 @@ import {
   getMissingContractAddresses,
   getRelayerWalletClient,
 } from "@/lib/chain";
+import { getAppOrigin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,8 @@ export async function GET() {
     missingContractAddresses: getMissingContractAddresses(),
     contracts: { ...addrs, deploymentBlock: addrs.deploymentBlock.toString() },
     databaseConfigured: hasDatabase(),
+    authenticationConfigured: hasDatabase() && Boolean(getAppOrigin()),
     relayerConfigured: Boolean(relayer),
-    relayerAddress: relayer?.account.address ?? null,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
     x402FacilitatorUrl: process.env.X402_FACILITATOR_URL ?? "https://x402.qday.info",
   });

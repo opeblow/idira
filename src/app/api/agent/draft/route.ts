@@ -3,6 +3,7 @@ import { clientKey, rateLimit } from "@/lib/rateLimit";
 import { createPublicClient, createWalletClient, http, keccak256, stringToBytes, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { AGENT_POLICY_ABI } from "@/lib/abis";
+import { z } from "zod";
 import {
   AEVUM_RPC_URL,
   aevumTestnet,
@@ -12,6 +13,8 @@ import {
 import { runConfirmationOfPayee } from "@/lib/cop";
 import { listPayees, saveAgentDraft } from "@/lib/indexer";
 import { agentDraftRequestSchema } from "@/lib/schemas";
+import { getAppOrigin, getWalletSession, isSameOriginRequest, isWalletAuthEnabled } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +30,74 @@ interface ProposedDraft {
   expiryDays: number;
   citation: string;
   plainEnglishDiff: string;
+}
+
+const modelDraftSchema = z.object({
+  purposeKey: z.enum(["SCHOOL_FEES", "MEDICATION", "CLINIC_CARE", "RENT"]),
+  payeeName: z.string().trim().min(1).max(160),
+  amountTusd8: z.string().regex(/^\d+(?:\.\d{1,2})?$/),
+  perClaimCapTusd8: z.string().regex(/^\d+(?:\.\d{1,2})?$/),
+  guardianThresholdTusd8: z.string().regex(/^\d+(?:\.\d{1,2})?$/),
+  expiryDays: z.number().int().min(1).max(365),
+  citation: z.string().trim().min(1).max(500),
+  plainEnglishDiff: z.string().trim().min(1).max(1200),
+});
+
+const PURPOSE_CATEGORY = {
+  SCHOOL_FEES: 1,
+  CLINIC_CARE: 2,
+  MEDICATION: 3,
+  RENT: 4,
+} as const;
+
+function validateModelDrafts(
+  value: unknown,
+  candidates: Awaited<ReturnType<typeof listPayees>>
+): ProposedDraft[] | null {
+  const parsed = z.array(modelDraftSchema).min(1).max(4).safeParse(value);
+  if (!parsed.success) return null;
+
+  const normalized = parsed.data.map((draft): ProposedDraft | null => {
+    const amount = Number(draft.amountTusd8);
+    const cap = Number(draft.perClaimCapTusd8);
+    const threshold = Number(draft.guardianThresholdTusd8);
+    const payee = candidates.find(
+      (candidate) =>
+        candidate.onChain &&
+        candidate.status === "Active" &&
+        candidate.category === PURPOSE_CATEGORY[draft.purposeKey] &&
+        candidate.legalName.trim().toLowerCase() === draft.payeeName.toLowerCase()
+    );
+
+    // Model output is a proposal only. Keep it within the testnet demo policy and
+    // bind its recipient to an active payee from the registry supplied to the model.
+    if (
+      !payee ||
+      !Number.isFinite(amount) ||
+      !Number.isFinite(cap) ||
+      !Number.isFinite(threshold) ||
+      amount <= 0 ||
+      amount > 5 ||
+      cap <= 0 ||
+      cap > amount ||
+      threshold < 0 ||
+      threshold > amount
+    ) {
+      return null;
+    }
+
+    return {
+      ...draft,
+      payeeName: payee.legalName,
+      payeeAddress: payee.address,
+      copVerdict: "Match",
+      copScore: 1,
+    };
+  });
+
+  return normalized.every((draft): draft is ProposedDraft => draft !== null)
+    ? normalized
+    : null;
 }
 
 function buildHeuristicDrafts(
@@ -110,6 +181,31 @@ export async function POST(req: Request) {
       );
     }
 
+    // With a database configured, drafting requires a signed-in wallet and a shared
+    // Postgres limit. Without one, the in-memory per-IP limits below still apply.
+    let sessionAddress: string | null = null;
+    if (isWalletAuthEnabled()) {
+      const origin = getAppOrigin();
+      if (!origin || !isSameOriginRequest(req, origin)) {
+        return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+      }
+      const session = await getWalletSession(req);
+      if (!session) {
+        return NextResponse.json({ error: "Sign in with your wallet to create and save Errand drafts." }, { status: 401 });
+      }
+      if (parsed.data.sender && parsed.data.sender.toLowerCase() !== session.address) {
+        return NextResponse.json({ error: "Draft sender must match the signed-in wallet." }, { status: 403 });
+      }
+      const rate = await checkRateLimit(`agent:${session.address}`, 20, 60 * 60);
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { error: "Draft limit reached. Try again later." },
+          { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+        );
+      }
+      sessionAddress = session.address;
+    }
+
     const candidates = await listPayees();
     let proposed = buildHeuristicDrafts(parsed.data.prompt, candidates);
     let modelUsed = "deterministic-policy-planner";
@@ -158,17 +254,10 @@ export async function POST(req: Request) {
           };
           const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
           if (raw) {
-            const parsedJson = JSON.parse(raw) as { drafts?: ProposedDraft[] };
-            if (Array.isArray(parsedJson.drafts) && parsedJson.drafts.length > 0) {
-              proposed = parsedJson.drafts.map((d) => {
-                const cop = runConfirmationOfPayee(d.payeeName, candidates);
-                return {
-                  ...d,
-                  payeeAddress: cop.matchedPayee?.address ?? null,
-                  copVerdict: cop.verdict,
-                  copScore: cop.score,
-                };
-              });
+            const parsedJson = JSON.parse(raw) as { drafts?: unknown };
+            const safeDrafts = validateModelDrafts(parsedJson.drafts, candidates);
+            if (safeDrafts) {
+              proposed = safeDrafts;
               modelUsed = "gemini-2.5-flash";
             }
           }
@@ -184,7 +273,7 @@ export async function POST(req: Request) {
 
     await saveAgentDraft({
       draftId,
-      author: "agent",
+      author: sessionAddress ? `agent:${sessionAddress}` : "agent",
       paramsJson: proposed,
       citations: proposed.map((d) => d.citation),
       diffText,

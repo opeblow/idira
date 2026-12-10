@@ -37,7 +37,7 @@ import {
   deriveWotsKeypair,
   encryptWotsRecovery,
 } from "@/lib/wots";
-import { bytesToHex, keccak256, stringToBytes, type Address, type Hex } from "viem";
+import { bytesToHex, isAddress, keccak256, stringToBytes, type Address, type Hex } from "viem";
 
 type PurposeKey = (typeof PURPOSE_OPTIONS)[number]["key"];
 
@@ -65,9 +65,7 @@ export default function NewErrandPage() {
   const [amountInput, setAmountInput] = useState("4.20");
   const [perClaimCapInput, setPerClaimCapInput] = useState("4.00");
   const [guardianThresholdInput, setGuardianThresholdInput] = useState("2.00");
-  const [guardianAddress, setGuardianAddress] = useState(
-    "0x000000000000000000000000000000000000b0b1"
-  );
+  const [guardianAddress, setGuardianAddress] = useState("");
   const [expiryDays, setExpiryDays] = useState(30);
   const [invoiceRef, setInvoiceRef] = useState("INV-0419");
 
@@ -80,7 +78,7 @@ export default function NewErrandPage() {
   const [overrideReason, setOverrideReason] = useState("");
 
   // Step 5: WOTS+ & Sealing
-  const [wotsPassphrase, setWotsPassphrase] = useState("idira-term2-seal");
+  const [wotsPassphrase, setWotsPassphrase] = useState("");
   const [sealing, setSealing] = useState(false);
   const [sealResult, setSealResult] = useState<{
     txHash: string;
@@ -94,6 +92,13 @@ export default function NewErrandPage() {
     () => PURPOSE_OPTIONS.find((p) => p.key === purposeKey) ?? PURPOSE_OPTIONS[0],
     [purposeKey]
   );
+
+  function invalidatePayeeVerification() {
+    setCopResult(null);
+    setSelectedPayeeAddress("");
+    setOverrideReason("");
+    setCopPaidViaX402(false);
+  }
 
   // Sync guardian from locally created passkey account if present
   useEffect(() => {
@@ -110,7 +115,27 @@ export default function NewErrandPage() {
     }
   }, []);
 
+  useEffect(() => {
+    if (address) setGuardianAddress((current) => current || address);
+  }, [address, guardianAddress]);
+
   async function handleExtractBill(file?: File) {
+    const supportedMimeTypes = new Set([
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/heif",
+      "application/pdf",
+    ]);
+    if (file && file.size > 3 * 1024 * 1024) {
+      setErrorMsg("Keep invoice uploads under 3 MB, or paste the invoice text instead.");
+      return;
+    }
+    if (file && !supportedMimeTypes.has(file.type)) {
+      setErrorMsg("Upload a JPEG, PNG, WebP, HEIC, HEIF, or PDF invoice.");
+      return;
+    }
     setExtracting(true);
     setErrorMsg(null);
     setInjectionWarning(null);
@@ -129,7 +154,7 @@ export default function NewErrandPage() {
       const res = await fetch("/api/invoice/extract", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: billText, fileBase64, mimeType }),
+        body: JSON.stringify({ text: file ? "" : billText, fileBase64, mimeType }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Extraction failed");
@@ -139,6 +164,7 @@ export default function NewErrandPage() {
       setPerClaimCapInput(ex.amountTusd8);
       setInvoiceRef(ex.invoiceRef);
       setPurposeKey(ex.category);
+      invalidatePayeeVerification();
       setExtractionMethod(ex.sourceMethod);
       setInjectionWarning(ex.injectionWarning ?? null);
       setConfidences({
@@ -154,6 +180,7 @@ export default function NewErrandPage() {
   }
 
   async function handleRunCop(requireX402 = false) {
+    invalidatePayeeVerification();
     setCopLoading(true);
     setErrorMsg(null);
     setX402ChallengeInfo(null);
@@ -205,6 +232,14 @@ export default function NewErrandPage() {
     setErrorMsg(null);
     if (!isConnected || !address) {
       setErrorMsg("Connect your sender wallet first to sign the gasless EIP-3009 authorization.");
+      return;
+    }
+    if (!isAddress(guardianAddress) || /^0x0{40}$/i.test(guardianAddress)) {
+      setErrorMsg("Enter a valid guardian wallet address that can approve high-value claims.");
+      return;
+    }
+    if (wotsPassphrase.trim().length < 12) {
+      setErrorMsg("Choose a private recovery passphrase with at least 12 characters.");
       return;
     }
     if (!selectedPayeeAddress) {
@@ -272,7 +307,7 @@ export default function NewErrandPage() {
           sealCommit: kp.sealCommit,
           errandNonce: authNonce,
         },
-        wotsPassphrase || "idira-seal"
+        wotsPassphrase
       );
 
       // Persist encrypted seal locally so sender can reclaim later
@@ -441,7 +476,10 @@ export default function NewErrandPage() {
             </label>
             <select
               value={purposeKey}
-              onChange={(e) => setPurposeKey(e.target.value as PurposeKey)}
+              onChange={(e) => {
+                invalidatePayeeVerification();
+                setPurposeKey(e.target.value as PurposeKey);
+              }}
               className="mt-1.5 w-full rounded-md border px-3 py-2 text-sm"
               style={{ backgroundColor: "var(--paper)" }}
             >
@@ -464,7 +502,10 @@ export default function NewErrandPage() {
             <input
               type="text"
               value={payeeNameInput}
-              onChange={(e) => setPayeeNameInput(e.target.value)}
+              onChange={(e) => {
+                invalidatePayeeVerification();
+                setPayeeNameInput(e.target.value);
+              }}
               className="mt-1.5 w-full rounded-md border px-3 py-2 text-sm"
               style={{ backgroundColor: "var(--paper)" }}
             />
@@ -712,9 +753,15 @@ export default function NewErrandPage() {
               type="password"
               value={wotsPassphrase}
               onChange={(e) => setWotsPassphrase(e.target.value)}
+              minLength={12}
+              autoComplete="new-password"
+              placeholder="At least 12 characters; keep it private"
               className="mt-1.5 w-full rounded-md border px-3 py-2 text-sm"
               style={{ backgroundColor: "var(--paper)" }}
             />
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              You will need this phrase to unlock the recovery file. Idira cannot recover it for you.
+            </p>
           </div>
           <div className="flex items-end">
             <button

@@ -36,8 +36,12 @@ data as part of a report.
 | Stranded funds if guardian ghosts | Permissionless `sweep(id)` refunds `balance + pendingAmount` in O(1) after `expiry` | Contract | `test_ERR4_PermissionlessSweepAfterExpiryAndNoDoubleSweep` |
 | Quantum harvest-now-forge-later | Hybrid ECDSA (`msg.sender`) + one-time `WOTS+` signature (`keccak256`) for reclaim | `WotsVerifier` | `test_QS1_HybridReclaimSealedAndOneTimeEnforcement` |
 | Malleable P-256 WebAuthn `s` value | Client normalizes `s <= N/2`; `OpenZeppelin P256.sol` rejects high-`s` and checks UP flag + replay nonce | Client + Account | `test_BEN1_PasskeyGuardianApprovesPendingClaim` |
+| Session fixation / stolen bearer token persistence | SIWE one-time challenge, 256-bit opaque session token, token hash at rest, 12-hour expiry, revocation, HttpOnly/SameSite cookie, same-origin POST checks | Web + API | `src/lib/auth.ts`, `src/app/api/auth/*` |
+| Cross-site request forgery | Strict same-site cookie plus exact configured-origin validation on auth, agent, and session-backed relay writes | API | `src/lib/auth.ts` |
+| Script injection / clickjacking | Per-response CSP nonce, restrictive source list, frame denial, MIME sniffing and referrer headers | Web | `middleware.ts`, `next.config.ts` |
 
 ## Key Hygiene
 
 - Private keys (`RELAYER_PRIVATE_KEY`, `ATTESTOR_PRIVATE_KEY`, `AGENT_SESSION_PRIVATE_KEY`) are read only from server-side environment variables and are never committed (`.gitignore` excludes `.env*`).
 - Client `WOTS+` secrets are encrypted in-browser with AES-GCM (PBKDF2 SHA-256, 100k iterations) before storage or JSON recovery export.
+- Session cookies are opaque, short-lived, HttpOnly, SameSite Strict, and Secure in production. Configure `APP_ORIGIN` and `DATABASE_URL` before enabling wallet sign-in.

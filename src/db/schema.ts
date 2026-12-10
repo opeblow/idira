@@ -88,3 +88,27 @@ export const relayerNonces = pgTable("relayer_nonces", {
   status: text("status").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const siweChallenges = pgTable("siwe_challenges", {
+  nonce: text("nonce").primaryKey(),
+  address: text("address").notNull(),
+  message: text("message").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  consumedAt: timestamp("consumed_at"),
+});
+
+export const userSessions = pgTable("user_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  address: text("address").notNull(),
+  chainId: integer("chain_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  revokedAt: timestamp("revoked_at"),
+});
+
+export const apiRateLimits = pgTable("api_rate_limits", {
+  key: text("key").primaryKey(),
+  windowStartedAt: timestamp("window_started_at").notNull(),
+  requestCount: integer("request_count").notNull(),
+});

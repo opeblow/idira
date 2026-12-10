@@ -242,15 +242,26 @@ Populate the printed addresses (`PayeeRegistry`, `WotsVerifier`, `AgentPolicy`, 
 Then register the demo institutions, because funding an Errand requires every payee to be `Active`
 in the registry with the matching category:
 
+For a live end-to-end claim demo, set at least the payee address for the category you plan to
+show to a wallet you control. The default `0x1111…` addresses are placeholders with no usable
+signing keys, so they can demonstrate registry matching but cannot submit claims. Use a different
+controlled wallet for each category you want to demonstrate, and fund each claiming wallet with
+testnet tQDAY for transaction gas.
+
 ```bash
 # contracts/.env also needs PAYEE_REGISTRY_ADDRESS=<printed PayeeRegistry address>
-# Optional: PAYEE_SCHOOL_ADDRESS, PAYEE_CLINIC_ADDRESS, PAYEE_PHARMACY_ADDRESS,
-#           PAYEE_LANDLORD_ADDRESS — point these at wallets you control for a live claim demo.
+# Set the PAYEE_*_ADDRESS values to wallets you control for a live claim demo.
 forge script script/Seed.s.sol:SeedScript \
   --rpc-url https://rpc-test.qday.info \
   --legacy \
   --broadcast
 ```
+
+After deploying and seeding, set the five contract addresses and `NEXT_PUBLIC_DEPLOYMENT_BLOCK`
+in the root `.env.local` and the hosting project's public environment. Configure
+`RELAYER_PRIVATE_KEY` as a server-only testnet secret for relayed sender and passkey actions.
+The deployment is configured when `GET /api/health` reports `deployed: true`, an empty
+`missingContractAddresses` list, and `relayerConfigured: true`.
 
 ## Architecture and Stack
 
@@ -265,10 +276,10 @@ forge script script/Seed.s.sol:SeedScript \
 | Layer | Technologies | Responsibility |
 | --- | --- | --- |
 | Web client | Next.js 15 App Router, React 19, TypeScript 5.7, Tailwind CSS | Sender, beneficiary, payee, agent, ledger, and receipt experiences. |
-| Wallet and cryptography | `viem`, `wagmi`, WebAuthn P-256, client-side WOTS+ | Wallet connection, typed authorization, passkey proof, and one-time recovery material. |
-| API | Next.js route handlers, Zod | Confirmation of Payee, invoice extraction, relaying, indexing, keeper, and draft-only agent routes. |
+| Wallet and cryptography | `viem`, `wagmi`, SIWE, WebAuthn P-256, client-side WOTS+ | Wallet sessions, typed authorization, passkey proof, and one-time recovery material. |
+| API | Next.js route handlers, Zod, HttpOnly sessions, database-backed rate limits | Confirmation of Payee, invoice extraction, relaying, indexing, keeper, and draft-only agent routes. |
 | Smart contracts | Solidity 0.8.24, Foundry, OpenZeppelin 5.1.0 | Enforce payee, claim, guardian, expiry, and recovery rules on Aevum Testnet. |
-| Data and operations | Aevum JSON-RPC, optional Neon Postgres, Drizzle, Vercel Cron | Read chain events, cache derived views, and trigger permissionless expiry sweeps. |
+| Data and operations | Aevum JSON-RPC, Neon Postgres, Drizzle, Vercel Cron | Persist wallet sessions, rate limits, chain indexes, and trigger permissionless expiry sweeps. |
 | Optional AI | Google Gemini API, deterministic local fallback | Extract invoice fields or propose a human-reviewed Errand draft. |
 
 ### Trust boundaries
@@ -428,8 +439,11 @@ Copy `.env.example` to `.env.local` for the web app. Foundry reads a separate, g
 | `NEXT_PUBLIC_ERRAND_VAULT_ADDRESS` et al. | Next.js (client) | Deployed contract addresses; `areContractsDeployed()` gates live actions |
 | `NEXT_PUBLIC_DEPLOYMENT_BLOCK` | Next.js / indexer | First block for `eth_getLogs` scanning |
 | `AEVUM_RPC_URL` | server routes | Aevum Testnet RPC (`https://rpc-test.qday.info`) |
-| `DATABASE_URL` | indexer | Neon Postgres cache; falls back to in-memory when unset |
+| `DATABASE_URL` | sessions / API / indexer | Required Neon Postgres for wallet sessions, rate limits, and durable indexing |
+| `APP_ORIGIN` | wallet authentication | Exact public origin used to bind SIWE messages; required in production |
+| `RATE_LIMIT_SECRET` | API routes | Optional HMAC key for pseudonymous rate-limit identifiers; defaults to the server-side database URL |
 | `RELAYER_PRIVATE_KEY` | `/api/relay` | Serverless relayer (testnet only; never expose to the client) |
+| `CRON_SECRET` | `/api/keeper/sweep` | Required bearer secret for the automated sweep endpoint |
 | `ATTESTOR_PRIVATE_KEY` | payee registration | Attestor key for registry writes |
 | `GEMINI_API_KEY` | AI routes | Optional Invoice Intelligence / Agent; deterministic fallback when unset |
 | `X402_PAY_TO_ADDRESS`, `X402_FACILITATOR_URL` | `/api/cop/verify` | Optional x402 payment gate for the CoP oracle |

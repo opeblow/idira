@@ -7,8 +7,10 @@ import {
   TUSD8_ADDRESS,
   areContractsDeployed,
   getContractAddresses,
+  getMissingContractAddresses,
   getRelayerWalletClient,
 } from "@/lib/chain";
+import { getAppOrigin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +25,11 @@ export async function GET() {
     explorerUrl: AEVUM_EXPLORER_URL,
     tusd8: TUSD8_ADDRESS,
     deployed: areContractsDeployed(),
+    missingContractAddresses: getMissingContractAddresses(),
     contracts: { ...addrs, deploymentBlock: addrs.deploymentBlock.toString() },
     databaseConfigured: hasDatabase(),
+    authenticationConfigured: hasDatabase() && Boolean(getAppOrigin()),
     relayerConfigured: Boolean(relayer),
-    relayerAddress: relayer?.account.address ?? null,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
     x402FacilitatorUrl: process.env.X402_FACILITATOR_URL ?? "https://x402.qday.info",
   });

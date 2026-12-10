@@ -24,6 +24,7 @@ import {
 } from "@/lib/indexer";
 import { clientKey, rateLimit } from "@/lib/rateLimit";
 import { relayPayloadSchema } from "@/lib/schemas";
+import { getAppOrigin, getWalletSession, isSameOriginRequest, isWalletAuthEnabled } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -66,17 +67,40 @@ export async function POST(req: Request) {
     const payload = parsed.data;
     const ip = clientKey(req);
 
+    // With a database configured, these routes require a signed-in wallet (SIWE session).
+    // Without one, they fall back to per-IP limits so local demos keep working.
+    let sessionAddress: string | null = null;
+    if (payload.action === "createWithAuthorization" || payload.action === "logRefusedAttempt") {
+      if (isWalletAuthEnabled()) {
+        const origin = getAppOrigin();
+        if (!origin || !isSameOriginRequest(req, origin)) {
+          return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+        }
+        const session = await getWalletSession(req);
+        if (!session) {
+          return NextResponse.json({ error: "Sign in with your wallet to continue." }, { status: 401 });
+        }
+        if (
+          payload.action === "createWithAuthorization" &&
+          session.address !== payload.params.sender.toLowerCase()
+        ) {
+          return NextResponse.json({ error: "Signed-in wallet must match the Errand sender." }, { status: 403 });
+        }
+        sessionAddress = session.address;
+      }
+    }
+
     if (payload.action === "logRefusedAttempt") {
       const wait = rateLimit(`log:${ip}`, LOG_LIMIT.limit, LOG_LIMIT.windowMs);
       if (wait) return tooMany(wait);
       // Client-reported demo event: stored as such, never treated as on-chain evidence.
       await recordAudit({
         id: `refusal-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
-        actor: payload.actor,
+        actor: sessionAddress ?? payload.actor,
         action: "CLAIM_ATTEMPT_REFUSED",
         subject: payload.subject,
         payloadHash: keccak256(stringToBytes(payload.reason)),
-        metadata: { reason: payload.reason, source: "client-reported" },
+        metadata: { reason: payload.reason, source: sessionAddress ? "signed-in-wallet" : "client-reported" },
       });
       return NextResponse.json({ ok: true, logged: true });
     }
@@ -85,7 +109,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error:
-            "Idira contracts are not deployed yet. Set NEXT_PUBLIC_ERRAND_VAULT_ADDRESS and deploy via contracts/script/Deploy.s.sol.",
+            "Idira is not fully configured. Deploy all five contracts via contracts/script/Deploy.s.sol and set their NEXT_PUBLIC_*_ADDRESS values.",
         },
         { status: 503 }
       );

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Lora } from "next/font/google";
+import { headers } from "next/headers";
 import { Providers } from "@/components/Providers";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import "./globals.css";
@@ -29,11 +30,13 @@ export const metadata: Metadata = {
     "Purpose-bound remittances on QDay Aevum Testnet. Earmark tUSD8 into an Errand sealed with a one-time post-quantum WOTS+ key.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Request headers pair each rendered document with its one-request CSP nonce.
+  await headers();
   return (
     <html
       lang="en"

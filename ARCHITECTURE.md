@@ -18,6 +18,7 @@ The Aevum blockchain (chain `44005`) is the sole source of truth for money. Off-
                                     |
 +-----------------------------------v-------------------------------------+
 | SERVERLESS ROUTES (Vercel / Cloudflare, $0 stack)                       |
+|  - /api/auth/*          SIWE challenge, session, and sign-out            |
 |  - /api/invoice/extract  Vision/text extraction -> Zod JSON schema      |
 |  - /api/cop/verify       Jaro-Winkler + token CoP (x402 402-capable)    |
 |  - /api/relay            Idempotent EIP-3009 & Passkey legacy tx relayer|
@@ -47,6 +48,16 @@ The Aevum blockchain (chain `44005`) is the sole source of truth for money. Off-
    - If `amount > guardianThreshold`, funds move from `errand.balance` to `errand.pendingAmount` and wait for `guardian`.
 4. **Guardian Decision:** Beneficiary approves via `PasskeyGuardianAccount.executeWithPasskey` (verifying WebAuthn `P-256` on-chain with `OpenZeppelin P256.sol`) or EOA `approve(claimId)`.
 5. **Return:** After `expiry`, anyone can call `sweep(id)` (O(1) gas, returns `balance + pendingAmount` to `sender`). Before expiry, `sender` can call `reclaimSealed(id, wotsProof)` with both ECDSA (`msg.sender == sender`) and a valid 2,176-byte WOTS+ proof.
+
+## Wallet Sessions and Cookies
+
+The header signs an EIP-4361 SIWE message containing the configured origin, Aevum chain ID,
+wallet address, five-minute expiry, and one-time server nonce. After verification, the
+server sets a 12-hour opaque session in an HttpOnly, SameSite Strict cookie (Secure in
+production). Only the token hash is stored in Postgres. Session cookies identify the app
+user; they do not replace the wallet or passkey signatures required to move funds. Exact
+Origin checks protect session-backed POST routes, and wallet-scoped API counters use HMAC
+keys stored in Postgres.
 
 ## Deployment & Seeding (Foundry)
 

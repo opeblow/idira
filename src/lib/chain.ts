@@ -57,14 +57,23 @@ export function getContractAddresses() {
   };
 }
 
-export function areContractsDeployed(): boolean {
+export function getMissingContractAddresses(): string[] {
   const addrs = getContractAddresses();
   const zero = "0x0000000000000000000000000000000000000000";
-  return (
-    addrs.errandVault.toLowerCase() !== zero &&
-    addrs.payeeRegistry.toLowerCase() !== zero &&
-    addrs.wotsVerifier.toLowerCase() !== zero
-  );
+  const required = {
+    NEXT_PUBLIC_PAYEE_REGISTRY_ADDRESS: addrs.payeeRegistry,
+    NEXT_PUBLIC_WOTS_VERIFIER_ADDRESS: addrs.wotsVerifier,
+    NEXT_PUBLIC_ERRAND_VAULT_ADDRESS: addrs.errandVault,
+    NEXT_PUBLIC_AGENT_POLICY_ADDRESS: addrs.agentPolicy,
+    NEXT_PUBLIC_PASSKEY_FACTORY_ADDRESS: addrs.passkeyFactory,
+  };
+  return Object.entries(required)
+    .filter(([, address]) => address.toLowerCase() === zero)
+    .map(([name]) => name);
+}
+
+export function areContractsDeployed(): boolean {
+  return getMissingContractAddresses().length === 0;
 }
 
 export function getPublicClient() {

@@ -13,7 +13,7 @@ This file maps every Aevum Builder Challenge #1 rubric criterion directly to imp
 
 - **Editorial "Paper, Ink, and a Seal" Design System:** Exact tokens in `src/app/globals.css` (`#F7F5EF` / `#0F100D` paper, `#121310` / `#F3F0E7` ink, `#B9482A` / `#E3846A` clay, `#24533F` / `#7DB89C` moss, `#D9D5C9` / `#2A2C27` rules). Zero purple gradients, zero glassmorphism, zero emoji icons.
 - **Zero-Wallet Beneficiary View:** `src/app/beneficiary/page.tsx` + `contracts/src/PasskeyGuardianAccount.sol` allow Face ID / fingerprint approval with no seed phrase or wallet extension.
-- **Envelope & Receipt Surfaces:** `src/components/EnvelopeHero.tsx`, `src/components/QuantumSeal.tsx`, `src/app/errands/new/page.tsx`, `src/app/r/[id]/page.tsx`.
+- **Send, Tracker & Receipt Surfaces:** `src/components/SendCard.tsx`, `src/components/QuantumSeal.tsx`, `src/app/errands/new/page.tsx`, `src/app/errands/[id]/page.tsx`, `src/app/r/[id]/page.tsx`.
 
 ## 3. Technical Quality and Integration (15 pts)
 

@@ -23,8 +23,24 @@ Idira is an open-source prototype for **purpose-bound remittances**. It turns a 
 
 > **Prototype notice:** Testnet only. `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`) has no monetary value. The contracts have not received a third-party security audit. The payee registry attestor is project-controlled, and the Naira off-ramp (`contracts/src/interfaces/IOffRampPartner.sol`) is a specification only.
 
+## Live on Aevum Testnet
+
+All five contracts are deployed on QDay Aevum Testnet (chain `44005`) and **source-verified on the explorer**, so the code behind every address can be read on-chain.
+
+| Contract | Address | Role |
+| --- | --- | --- |
+| `ErrandVault` | [`0xf1d63eE10d472498167eAe35BdD2f37f4b1dB718`](https://explorer-test.qday.info/address/0xf1d63eE10d472498167eAe35BdD2f37f4b1dB718?tab=contract) | Holds Errand funds; enforces payee, cap, guardian, expiry and recovery rules |
+| `PayeeRegistry` | [`0xf40ef35098b4EB4bf671E02973aFCba1C3a5C9B2`](https://explorer-test.qday.info/address/0xf40ef35098b4EB4bf671E02973aFCba1C3a5C9B2?tab=contract) | Attested allowlist of institutions (4 demo payees seeded) |
+| `WotsVerifier` | [`0x725976Aff4A8B9827fb9f310ee94655141E83E50`](https://explorer-test.qday.info/address/0x725976Aff4A8B9827fb9f310ee94655141E83E50?tab=contract) | Verifies the one-time post-quantum WOTS+ recovery proof |
+| `AgentPolicy` | [`0xe0cB4E7b38726d28fDD4D114451AAF26B13EFC0D`](https://explorer-test.qday.info/address/0xe0cB4E7b38726d28fDD4D114451AAF26B13EFC0D?tab=contract) | Lets the Errand Agent draft, and reverts any attempt to move money |
+| `PasskeyGuardianFactory` | [`0x3E8aa1BDB8f52De95C78138f981C9473DfdAFE29`](https://explorer-test.qday.info/address/0x3E8aa1BDB8f52De95C78138f981C9473DfdAFE29?tab=contract) | Deploys ERC-4337 passkey (Face ID) guardian accounts |
+| `tUSD8` (QDay test dollar) | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) | EIP-3009 token used for funding |
+
+Deployment block: `5358762` · Compiler: Solidity `0.8.24`, optimizer 200 runs, EVM `shanghai`.
+
 ## Table of Contents
 
+- [Live on Aevum Testnet](#live-on-aevum-testnet)
 - [Why Idira](#why-idira)
   - [The problem](#the-problem)
   - [The approach](#the-approach)
@@ -39,8 +55,6 @@ Idira is an open-source prototype for **purpose-bound remittances**. It turns a 
   - [Payee Console](#payee-console)
   - [Errand Agent](#errand-agent)
   - [Errand Ledger](#errand-ledger)
-  - [Proof of Errand](#proof-of-errand)
-  - [Errand detail](#errand-detail)
 - [Quickstart](#quickstart)
   - [Prerequisites](#prerequisites)
   - [Local development](#local-development)
@@ -121,61 +135,49 @@ claim, fund an Errand, or release money.
 
 ## Screenshots
 
-> Captured from the production build (`npm run build && npm run start`) at 1440 px. In this capture no testnet contracts were deployed yet, so the header badge reads **Aevum 44005 · Local Build** and data surfaces show their empty states. After [deploying and seeding](#deploying-the-contracts), the same pages render live envelopes and the badge flips to **Aevum 44005 · Live**.
+> Captured at 1440 px from a production build (`npm run build && npm run start`) pointed at the live Aevum Testnet deployment above. Payees come from the on-chain `PayeeRegistry`; Errand counts read from the chain and stay at zero until the first testnet Errand is sealed.
 
 ### Landing
 
 ![Idira landing page](docs/screenshots/01-landing.png)
 
-The editorial hero (paper, ink, and a clay wax seal) states the product, shows the active chain, and routes to sealing an Errand, the beneficiary passkey view, the payee console, and the public ledger.
+The hero states the promise in one line and puts a send card next to it: pick the purpose and amount, and the card shows the only verified payee who can receive it, when the guardian steps in, when unspent money returns, and that the sender pays no gas. A one-line prompt hands the same request to the Errand Agent. Below, live chain stats link to the public ledger.
 
-### Sender inbox
+### My Errands
 
-![Errands sender home](docs/screenshots/02-errands.png)
+![My Errands](docs/screenshots/02-errands.png)
 
-The sender’s stacked-envelope inbox: sync the on-chain logs, open an Errand, or start a new one. A deployment-status banner explains how to point the app at a live Aevum deployment, and the empty state invites the first seal.
+The sender's home: money set aside right now, money delivered to purpose, and claims waiting for a guardian, then one card per Errand with its payee, status and delivery progress. Each card opens a tracker that follows the money step by step (sealed, claimed, guardian approved, paid, returned) with an explorer link for the transaction behind each step.
 
 ### New Errand
 
 ![New Errand flow](docs/screenshots/03-new-errand.png)
 
-The sealing flow starts from a bill or invoice, verifies the payee with Confirmation of Payee, sets amount and per-claim cap, picks a guardian threshold, and reviews before an EIP-3009 `createWithAuthorization` is relayed. The purpose selector maps directly to the payee’s registry category.
+Three steps: **who it's for** (purpose, optional AI bill reading, Confirmation of Payee against the registry), **amount and rules** (per-claim cap, guardian threshold, guardian, expiry), and **review and seal** (one EIP-3009 signature; the relayer pays gas). A sticky summary keeps the plain-English rules in view, with an "Under the hood" panel for the contract details.
 
-### Beneficiary passkey view
+### Approvals
 
-![Beneficiary passkey view](docs/screenshots/04-beneficiary.png)
+![Guardian approvals](docs/screenshots/04-beneficiary.png)
 
-The beneficiary sees the reserved envelope and approves high-value claims with Face ID / fingerprint through a passkey (ERC-4337 `PasskeyGuardianAccount`) — no seed phrase, extension, or gas.
+The guardian's page, built for a phone: create a Face ID passkey in one tap (an ERC-4337 `PasskeyGuardianAccount`, no seed phrase or extension), then approve or decline large claims with large buttons, and see what has been reserved for the family.
 
 ### Payee Console
 
 ![Payee console](docs/screenshots/05-payee-console.png)
 
-Institutions claim funds against an invoice reference and reconcile history, with registry status, Confirmation of Payee (including the three-layer “fake bursar” simulation), and CSV export for back-office records.
+Registered institutions claim against an invoice reference, run the three-layer "fake bursar" refusal demo, browse the verified registry, and export payouts as CSV for reconciliation.
 
 ### Errand Agent
 
 ![Errand Agent](docs/screenshots/06-errand-agent.png)
 
-The native AI track (AGT-1) turns a plain-English request into a structured Errand draft and shows a human-readable diff. Agent keys are restricted to drafting and revert on-chain if used for money movement.
+Plain words in, a structured draft out: matched verified payee, amount, cap and guardian threshold, a plain-English diff and a citation. "Review & sign" opens the send flow pre-filled; the agent's own key is barred by `AgentPolicy` from moving money.
 
 ### Errand Ledger
 
 ![Errand ledger](docs/screenshots/07-errand-ledger.png)
 
-A public, chain-derived view of indexed Errands and network metrics on Aevum 44005, giving judges and counterparties a single source of truth without trusting a server.
-
-### Proof of Errand
-
-![Proof of Errand receipt](docs/screenshots/08-proof-of-errand.png)
-
-Every Errand has a public receipt at `/r/[id]` with purpose, payee, claims, and explorer links, plus a zero-API WhatsApp share. Until an Errand is indexed, the page explains what will appear.
-
-### Errand detail
-
-![Errand detail](docs/screenshots/09-errand-detail.png)
-
-The sender’s per-Errand view renders claim history, guardian approvals, expiry `sweep`, and pre-expiry `reclaimSealed` (WOTS+ recovery proof). In this pre-deployment capture Errand #1 is not indexed yet, so the page shows its “not found on-chain” state.
+A public, chain-derived view of delivered funds, sealed Errands, refused claims and returned funds, plus the audit and refusal log. Every Errand also has a shareable receipt at `/r/[id]`.
 
 ## Quickstart
 
@@ -347,8 +349,6 @@ idira/
 │       ├── 05-payee-console.png
 │       ├── 06-errand-agent.png
 │       ├── 07-errand-ledger.png
-│       ├── 08-proof-of-errand.png
-│       ├── 09-errand-detail.png
 │       └── idira-icon.png
 ├── src/
 │   ├── app/
@@ -378,10 +378,10 @@ idira/
 │   │   ├── layout.tsx
 │   │   └── page.tsx
 │   ├── components/
-│   │   ├── EnvelopeHero.tsx
 │   │   ├── Providers.tsx
 │   │   ├── QuantumSeal.tsx
 │   │   ├── ReceiptActions.tsx
+│   │   ├── SendCard.tsx
 │   │   └── SiteChrome.tsx
 │   ├── db/
 │   │   ├── index.ts
@@ -389,10 +389,13 @@ idira/
 │   └── lib/
 │       ├── __tests__/crypto-and-cop.test.ts
 │       ├── abis.ts
+│       ├── auth.ts
 │       ├── chain.ts
 │       ├── cop.ts
 │       ├── format.ts
 │       ├── indexer.ts
+│       ├── rate-limit.ts
+│       ├── rateLimit.ts
 │       ├── schemas.ts
 │       ├── webauthn.ts
 │       └── wots.ts
@@ -439,7 +442,7 @@ Copy `.env.example` to `.env.local` for the web app. Foundry reads a separate, g
 | `NEXT_PUBLIC_ERRAND_VAULT_ADDRESS` et al. | Next.js (client) | Deployed contract addresses; `areContractsDeployed()` gates live actions |
 | `NEXT_PUBLIC_DEPLOYMENT_BLOCK` | Next.js / indexer | First block for `eth_getLogs` scanning |
 | `AEVUM_RPC_URL` | server routes | Aevum Testnet RPC (`https://rpc-test.qday.info`) |
-| `DATABASE_URL` | sessions / API / indexer | Required Neon Postgres for wallet sessions, rate limits, and durable indexing |
+| `DATABASE_URL` | sessions / API / indexer | Neon Postgres for wallet sessions, rate limits, and durable indexing. **Set it in production:** with `DATABASE_URL` and `APP_ORIGIN` set, wallet sign-in (SIWE) is enforced on the relayer, agent and invoice routes. Without it, those routes fall back to in-memory per-IP limits and an in-memory index, which is meant for local development only |
 | `APP_ORIGIN` | wallet authentication | Exact public origin used to bind SIWE messages; required in production |
 | `RATE_LIMIT_SECRET` | API routes | Optional HMAC key for pseudonymous rate-limit identifiers; defaults to the server-side database URL |
 | `RELAYER_PRIVATE_KEY` | `/api/relay` | Serverless relayer (testnet only; never expose to the client) |

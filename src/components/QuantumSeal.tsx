@@ -55,10 +55,13 @@ export function QuantumSeal({
           {Array.from({ length: geom.spokes }).map((_, idx) => {
             const angle = (idx * 360) / geom.spokes;
             const rad = (angle * Math.PI) / 180;
-            const x1 = cx + Math.cos(rad) * 14;
-            const y1 = cy + Math.sin(rad) * 14;
-            const x2 = cx + Math.cos(rad) * 39;
-            const y2 = cy + Math.sin(rad) * 39;
+            // Round so server (Node) and browser trig agree to the last digit;
+            // unrounded values differ in the final decimal and break hydration.
+            const r3 = (n: number) => Math.round(n * 1000) / 1000;
+            const x1 = r3(cx + Math.cos(rad) * 14);
+            const y1 = r3(cy + Math.sin(rad) * 14);
+            const x2 = r3(cx + Math.cos(rad) * 39);
+            const y2 = r3(cy + Math.sin(rad) * 39);
             return (
               <line
                 key={idx}

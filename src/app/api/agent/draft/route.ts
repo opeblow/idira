@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { clientKey, rateLimit } from "@/lib/rateLimit";
 import { createPublicClient, createWalletClient, http, keccak256, stringToBytes, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { AGENT_POLICY_ABI } from "@/lib/abis";
@@ -12,7 +13,7 @@ import {
 import { runConfirmationOfPayee } from "@/lib/cop";
 import { listPayees, saveAgentDraft } from "@/lib/indexer";
 import { agentDraftRequestSchema } from "@/lib/schemas";
-import { getAppOrigin, getWalletSession, isSameOriginRequest } from "@/lib/auth";
+import { getAppOrigin, getWalletSession, isSameOriginRequest, isWalletAuthEnabled } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -180,30 +181,39 @@ export async function POST(req: Request) {
       );
     }
 
-    const origin = getAppOrigin();
-    if (!origin || !isSameOriginRequest(req, origin)) {
-      return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-    }
-    const session = await getWalletSession(req);
-    if (!session) {
-      return NextResponse.json({ error: "Sign in with your wallet to create and save Errand drafts." }, { status: 401 });
-    }
-    if (parsed.data.sender && parsed.data.sender.toLowerCase() !== session.address) {
-      return NextResponse.json({ error: "Draft sender must match the signed-in wallet." }, { status: 403 });
-    }
-    const rate = await checkRateLimit(`agent:${session.address}`, 20, 60 * 60);
-    if (!rate.allowed) {
-      return NextResponse.json(
-        { error: "Draft limit reached. Try again later." },
-        { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
-      );
+    // With a database configured, drafting requires a signed-in wallet and a shared
+    // Postgres limit. Without one, the in-memory per-IP limits below still apply.
+    let sessionAddress: string | null = null;
+    if (isWalletAuthEnabled()) {
+      const origin = getAppOrigin();
+      if (!origin || !isSameOriginRequest(req, origin)) {
+        return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+      }
+      const session = await getWalletSession(req);
+      if (!session) {
+        return NextResponse.json({ error: "Sign in with your wallet to create and save Errand drafts." }, { status: 401 });
+      }
+      if (parsed.data.sender && parsed.data.sender.toLowerCase() !== session.address) {
+        return NextResponse.json({ error: "Draft sender must match the signed-in wallet." }, { status: 403 });
+      }
+      const rate = await checkRateLimit(`agent:${session.address}`, 20, 60 * 60);
+      if (!rate.allowed) {
+        return NextResponse.json(
+          { error: "Draft limit reached. Try again later." },
+          { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+        );
+      }
+      sessionAddress = session.address;
     }
 
     const candidates = await listPayees();
     let proposed = buildHeuristicDrafts(parsed.data.prompt, candidates);
     let modelUsed = "deterministic-policy-planner";
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const ip = clientKey(req);
+    // Over the limit, fall back to the deterministic planner instead of spending Gemini quota.
+    const apiKey =
+      rateLimit(`agent-llm:${ip}`, 20, 10 * 60_000) === 0 ? process.env.GEMINI_API_KEY : undefined;
     if (apiKey) {
       try {
         const resp = await fetch(
@@ -263,7 +273,7 @@ export async function POST(req: Request) {
 
     await saveAgentDraft({
       draftId,
-      author: `agent:${session.address}`,
+      author: sessionAddress ? `agent:${sessionAddress}` : "agent",
       paramsJson: proposed,
       citations: proposed.map((d) => d.citation),
       diffText,
@@ -276,6 +286,8 @@ export async function POST(req: Request) {
     if (
       agentPk &&
       agentPk.startsWith("0x") &&
+      // Each on-chain draft costs the agent key gas, so cap it per client.
+      rateLimit(`agent-tx:${ip}`, 5, 10 * 60_000) === 0 &&
       areContractsDeployed() &&
       addrs.agentPolicy !== "0x0000000000000000000000000000000000000000"
     ) {

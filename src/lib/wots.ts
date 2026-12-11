@@ -39,16 +39,21 @@ export interface WotsKeypair {
   sealCommit: Hex;
 }
 
+/**
+ * Derives the WOTS+ pubSeed from a random per-Errand salt. It must not be the
+ * EIP-3009 nonce: that nonce commits to the Errand params (including sealCommit),
+ * so deriving the seal from it would be circular.
+ */
 export function computePubSeed(
   sender: Address,
-  authNonce: Hex,
+  sealSalt: Hex,
   chainId: number,
   vaultAddress: Address
 ): Hex {
   return keccak256(
     encodePacked(
       ["address", "bytes32", "uint256", "address"],
-      [sender, authNonce, BigInt(chainId), vaultAddress]
+      [sender, sealSalt, BigInt(chainId), vaultAddress]
     )
   );
 }

@@ -99,6 +99,31 @@ export const PAYEE_REGISTRY_ABI = [
 export const ERRAND_VAULT_ABI = [
   {
     type: "function",
+    name: "errandAuthNonce",
+    stateMutability: "view",
+    inputs: [
+      {
+        name: "p",
+        type: "tuple",
+        components: [
+          { name: "sender", type: "address" },
+          { name: "guardian", type: "address" },
+          { name: "purpose", type: "bytes32" },
+          { name: "payeeCategory", type: "uint16" },
+          { name: "payees", type: "address[]" },
+          { name: "amount", type: "uint128" },
+          { name: "perClaimCap", type: "uint128" },
+          { name: "guardianThreshold", type: "uint128" },
+          { name: "expiry", type: "uint64" },
+          { name: "sealCommit", type: "bytes32" },
+          { name: "copOverride", type: "bytes32" },
+        ],
+      },
+    ],
+    outputs: [{ name: "", type: "bytes32" }],
+  },
+  {
+    type: "function",
     name: "createWithAuthorization",
     stateMutability: "nonpayable",
     inputs: [
@@ -325,6 +350,31 @@ export const ERRAND_VAULT_ABI = [
       { name: "pqSealed", type: "bool", indexed: false },
     ],
   },
+  // Custom errors, so reverts decode to names like AuthorizationMismatch.
+  { type: "error", name: "InvalidSender", inputs: [] },
+  { type: "error", name: "InvalidGuardian", inputs: [] },
+  { type: "error", name: "InvalidAmount", inputs: [] },
+  { type: "error", name: "InvalidExpiry", inputs: [] },
+  { type: "error", name: "InvalidSealCommit", inputs: [] },
+  { type: "error", name: "InvalidPayeeList", inputs: [] },
+  { type: "error", name: "PayeeNotActive", inputs: [{ name: "payee", type: "address" }] },
+  { type: "error", name: "AuthorizationMismatch", inputs: [] },
+  { type: "error", name: "FundingShortfall", inputs: [] },
+  { type: "error", name: "ErrandNotFound", inputs: [] },
+  { type: "error", name: "ErrandClosed", inputs: [] },
+  { type: "error", name: "ErrandExpired", inputs: [] },
+  { type: "error", name: "ErrandNotExpired", inputs: [] },
+  { type: "error", name: "PayeeNotAllowlisted", inputs: [] },
+  { type: "error", name: "ExceedsPerClaimCap", inputs: [] },
+  { type: "error", name: "InsufficientErrandBalance", inputs: [] },
+  { type: "error", name: "InvalidInvoiceRef", inputs: [] },
+  { type: "error", name: "ClaimNotPending", inputs: [] },
+  { type: "error", name: "OnlyGuardian", inputs: [] },
+  { type: "error", name: "OnlySender", inputs: [] },
+  { type: "error", name: "SealSpent", inputs: [] },
+  { type: "error", name: "InvalidWotsSignature", inputs: [] },
+  { type: "error", name: "AgentCannotMoveFunds", inputs: [] },
+  { type: "error", name: "TransferFailed", inputs: [] },
 ] as const;
 
 export const TUSD8_ABI = [
@@ -375,6 +425,24 @@ export const AGENT_POLICY_ABI = [
       { name: "expiry", type: "uint64" },
     ],
     outputs: [],
+  },
+  {
+    type: "function",
+    name: "acceptSession",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "owner", type: "address" }],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "pendingSessions",
+    stateMutability: "view",
+    inputs: [{ name: "agentKey", type: "address" }],
+    outputs: [
+      { name: "owner", type: "address" },
+      { name: "x402BudgetCap", type: "uint128" },
+      { name: "expiry", type: "uint64" },
+    ],
   },
   {
     type: "function",

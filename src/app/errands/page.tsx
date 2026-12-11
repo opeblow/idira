@@ -1,138 +1,146 @@
 import Link from "next/link";
-import { ArrowRight, Plus, RefreshCw } from "lucide-react";
-import { QuantumSeal, SealStatusPill } from "@/components/QuantumSeal";
+import { ArrowRight, BadgeCheck, Plus, Sparkles } from "lucide-react";
+import { QuantumSeal } from "@/components/QuantumSeal";
 import { areContractsDeployed } from "@/lib/chain";
-import { formatTusd8, shortenHash } from "@/lib/format";
-import { listErrands, syncEventsOnDemand } from "@/lib/indexer";
+import { CATEGORY_LABELS, formatTusd8 } from "@/lib/format";
+import { listClaimsForErrand, listErrands, listPayees, syncEventsOnDemand } from "@/lib/indexer";
 
 export const dynamic = "force-dynamic";
 
 export default async function ErrandsHomePage() {
-  const sync = await syncEventsOnDemand().catch(() => null);
-  const errands = await listErrands();
+  await syncEventsOnDemand().catch(() => null);
+  const [errands, claims, payees] = await Promise.all([
+    listErrands(),
+    listClaimsForErrand(),
+    listPayees().catch(() => []),
+  ]);
   const deployed = areContractsDeployed();
+  const names = new Map(payees.map((p) => [p.address.toLowerCase(), p.legalName]));
+
+  const open = errands.filter((e) => !e.closed);
+  const totalOpen = open.reduce((acc, e) => acc + BigInt(e.balance) + BigInt(e.pendingAmount), 0n);
+  const totalDelivered = claims
+    .filter((c) => c.status === "Settled")
+    .reduce((acc, c) => acc + BigInt(c.amount), 0n);
+  const waiting = claims.filter((c) => c.status === "Pending").length;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono-hash text-xs uppercase tracking-[0.16em] text-[var(--muted)]">
-            SENDER HOME · STACKED ENVELOPES
-          </p>
-          <h1 className="font-display mt-2 text-3xl font-semibold">Your Errands</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Every envelope carries its purpose, verified payee allowlist, and one-time WOTS+ seal.
-          </p>
+          <p className="eyebrow">My Errands</p>
+          <h1 className="font-serif-display mt-1 text-4xl sm:text-5xl">
+            Every send, <span className="font-voice">tracked.</span>
+          </h1>
         </div>
-        <div className="flex items-center gap-2.5">
-          <Link
-            href="/errands"
-            className="inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium"
-            style={{ backgroundColor: "var(--paper-elevated)" }}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Sync logs {sync?.latestBlock ? `(#${sync.latestBlock})` : ""}
-          </Link>
-          <Link
-            href="/errands/new"
-            className="inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium"
-            style={{ backgroundColor: "var(--ink)", color: "var(--paper)" }}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Errand
-          </Link>
-        </div>
+        <Link href="/errands/new" className="btn btn-primary">
+          <Plus className="h-4 w-4" />
+          New Errand
+        </Link>
+      </div>
+
+      <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[
+          { label: "Set aside right now", value: formatTusd8(totalOpen), tone: "var(--ink)" },
+          { label: "Delivered to purpose", value: formatTusd8(totalDelivered), tone: "var(--moss)" },
+          { label: "Claims waiting for a guardian", value: String(waiting), tone: waiting ? "var(--amber)" : "var(--ink)" },
+        ].map((s) => (
+          <div key={s.label} className="card p-5">
+            <p className="text-xs font-semibold text-[var(--muted)]">{s.label}</p>
+            <p className="tabular-nums-hero mt-1.5 text-2xl font-semibold" style={{ color: s.tone }}>
+              {s.value}
+            </p>
+          </div>
+        ))}
       </div>
 
       {!deployed && (
-        <div
-          className="mt-6 rounded-xl border p-5 text-sm"
-          style={{ borderColor: "var(--clay)", backgroundColor: "var(--clay-soft)" }}
-        >
-          <p className="font-semibold" style={{ color: "var(--clay)" }}>
-            Contracts not yet pointed to an active Aevum Testnet deployment
+        <div className="mt-6 rounded-2xl border p-5 text-sm" style={{ borderColor: "var(--amber)", backgroundColor: "var(--amber-soft)" }}>
+          <p className="font-semibold" style={{ color: "var(--amber)" }}>
+            Contracts aren&apos;t configured for this deployment
           </p>
-          <p className="mt-1 text-[var(--ink)]">
-            Deploy via <span className="font-mono-hash text-xs">contracts/script/Deploy.s.sol</span>{" "}
-            with <span className="font-mono-hash text-xs">--legacy</span> and populate{" "}
-            all five <span className="font-mono-hash text-xs">NEXT_PUBLIC_*_ADDRESS</span> values in{" "}
-            <span className="font-mono-hash text-xs">.env.local</span>. You can still test Confirmation
-            of Payee, Invoice Intelligence, WOTS+ key generation, and the Errand Agent right now.
+          <p className="mt-1">
+            Set the five <span className="font-mono-hash text-xs">NEXT_PUBLIC_*_ADDRESS</span> values after running{" "}
+            <span className="font-mono-hash text-xs">contracts/script/Deploy.s.sol</span>. Payee checks and the
+            Errand Agent still work in the meantime.
           </p>
         </div>
       )}
 
       {errands.length === 0 ? (
-        <div
-          className="mt-8 rounded-2xl border p-10 text-center"
-          style={{ backgroundColor: "var(--paper-elevated)" }}
-        >
-          <p className="font-voice text-2xl">No Errands indexed yet.</p>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
-            Seal your first Errand from a school fee schedule or pharmacy bill, or ask the Errand
-            Agent to draft one for you.
+        <div className="card mt-6 flex flex-col items-center px-6 py-14 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl" style={{ backgroundColor: "var(--forest)", color: "var(--lime)" }}>
+            <Sparkles className="h-6 w-6" />
+          </span>
+          <p className="font-serif-display mt-5 text-3xl">No Errands yet</p>
+          <p className="mt-2 max-w-md text-sm text-[var(--muted)]">
+            Start from a school fee schedule or a pharmacy bill, or tell the Errand Agent what the
+            money is for and it will draft one for you.
           </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <Link
-              href="/errands/new"
-              className="inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium"
-              style={{ backgroundColor: "var(--ink)", color: "var(--paper)" }}
-            >
-              Seal an Errand
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+            <Link href="/errands/new" className="btn btn-primary">
+              Send your first Errand
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link
-              href="/agent"
-              className="inline-flex items-center gap-2 rounded-md border px-4 py-2.5 text-sm font-medium"
-              style={{ backgroundColor: "var(--paper)" }}
-            >
-              Ask Errand Agent
+            <Link href="/agent" className="btn btn-ghost">
+              Ask the Errand Agent
             </Link>
           </div>
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
-          {errands.map((e) => (
-            <Link
-              key={e.id}
-              href={`/errands/${e.id}`}
-              className="group block rounded-2xl border p-6 transition-editorial hover:-translate-y-0.5"
-              style={{ backgroundColor: "var(--paper-elevated)" }}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="font-mono-hash text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                    ERRAND #{String(e.id).padStart(4, "0")} · {e.status.toUpperCase()}
-                  </p>
-                  <p className="font-voice mt-1 text-2xl">{e.purposeLabel}</p>
-                </div>
-                <QuantumSeal sealCommit={e.sealCommit} spent={e.sealSpent} size={54} />
-              </div>
-
-              <div className="mt-5 grid grid-cols-2 gap-4 border-t pt-4 text-xs">
-                <div>
-                  <p className="text-[var(--muted)]">Remaining balance</p>
-                  <p className="tabular-nums-hero mt-0.5 text-lg font-semibold">
-                    {formatTusd8(e.balance)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[var(--muted)]">Initial sealed</p>
-                  <p className="tabular-nums-hero mt-0.5 text-lg font-medium text-[var(--muted)]">
-                    {formatTusd8(e.initialAmount)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <SealStatusPill spent={e.sealSpent} />
-                <span className="font-mono-hash text-[var(--muted)]">
-                  Payees: {e.payees.map((p) => shortenHash(p, 4, 4)).join(", ")}
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <ul className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+          {errands.map((e) => {
+            const initial = BigInt(e.initialAmount);
+            const delivered = claims
+              .filter((c) => c.errandId === e.id && c.status === "Settled")
+              .reduce((acc, c) => acc + BigInt(c.amount), 0n);
+            const pending = claims.some((c) => c.errandId === e.id && c.status === "Pending");
+            const pct = initial > 0n ? Number((delivered * 100n) / initial) : 0;
+            const pill = e.closed
+              ? { cls: "pill-neutral", text: "Closed" }
+              : pending
+                ? { cls: "pill-amber", text: "Needs guardian" }
+                : { cls: "pill-moss", text: delivered > 0n ? "Delivering" : "Active" };
+            const payee = e.payees[0] ? names.get(e.payees[0].toLowerCase()) ?? "Verified payee" : "Verified payee";
+            return (
+              <li key={e.id}>
+                <Link href={`/errands/${e.id}`} className="card group block p-6 transition-editorial hover:-translate-y-0.5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-[var(--muted)]">
+                          #{e.id} · {CATEGORY_LABELS[e.payeeCategory] ?? "Payee"}
+                        </span>
+                        <span className={`pill ${pill.cls}`}>{pill.text}</span>
+                      </div>
+                      <p className="font-serif-display mt-2 truncate text-2xl">{e.purposeLabel}</p>
+                      <p className="mt-1 flex items-center gap-1.5 text-sm text-[var(--muted)]">
+                        <BadgeCheck className="h-4 w-4" style={{ color: "var(--moss)" }} />
+                        {payee}
+                      </p>
+                    </div>
+                    <QuantumSeal sealCommit={e.sealCommit} spent={e.sealSpent} size={52} />
+                  </div>
+                  <div className="mt-5 flex items-end justify-between gap-3">
+                    <div>
+                      <p className="text-xs text-[var(--muted)]">Delivered</p>
+                      <p className="tabular-nums-hero text-lg font-semibold">
+                        {formatTusd8(delivered)} <span className="text-sm font-medium text-[var(--muted)]">of {formatTusd8(initial)}</span>
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: "var(--forest-2)" }}>
+                      Track
+                      <ArrowRight className="h-4 w-4 transition-editorial group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: "var(--paper-sunk)" }}>
+                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, backgroundColor: "var(--moss)" }} />
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

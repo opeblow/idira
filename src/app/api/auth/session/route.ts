@@ -1,14 +1,21 @@
 import { NextResponse } from "next/server";
-import { getWalletSession } from "@/lib/auth";
+import { getWalletSession, isWalletAuthEnabled } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const session = await getWalletSession(req);
+  const authEnabled = isWalletAuthEnabled();
+  const session = authEnabled ? await getWalletSession(req) : null;
   return NextResponse.json(
     session
-      ? { authenticated: true, address: session.address, chainId: session.chainId, expiresAt: session.expiresAt.toISOString() }
-      : { authenticated: false },
+      ? {
+          authEnabled,
+          authenticated: true,
+          address: session.address,
+          chainId: session.chainId,
+          expiresAt: session.expiresAt.toISOString(),
+        }
+      : { authEnabled, authenticated: false },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

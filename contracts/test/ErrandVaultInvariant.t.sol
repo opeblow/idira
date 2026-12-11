@@ -97,11 +97,10 @@ contract ErrandVaultHandler is Test {
         loc.cap = uint128(bound(capSeed, 1, loc.amount));
         loc.threshold = uint128(bound(threshSeed, 0, loc.cap));
         loc.expiry = uint64(block.timestamp + bound(ttl, 60, 30 days));
-        loc.nonce = keccak256(abi.encodePacked("inv-nonce", ++nonceCounter));
-
         WotsTestHelper.Keypair memory kp;
         {
-            bytes32 pubSeed = keccak256(abi.encodePacked(loc.s, loc.nonce, block.chainid, address(vault)));
+            bytes32 sealSalt = keccak256(abi.encodePacked("inv-seal-salt", ++nonceCounter));
+            bytes32 pubSeed = keccak256(abi.encodePacked(loc.s, sealSalt, block.chainid, address(vault)));
             kp = WotsTestHelper.deriveKeypair(keccak256(abi.encodePacked("ms", nonceCounter)), pubSeed);
         }
 
@@ -134,11 +133,13 @@ contract ErrandVaultHandler is Test {
             });
         }
 
+        loc.nonce = vault.errandAuthNonce(p);
+
         ErrandVault.Auth3009 memory a;
         {
             bytes32 structHash = keccak256(
                 abi.encode(
-                    tusd8.TRANSFER_WITH_AUTHORIZATION_TYPEHASH(),
+                    tusd8.RECEIVE_WITH_AUTHORIZATION_TYPEHASH(),
                     loc.s,
                     address(vault),
                     uint256(loc.amount),

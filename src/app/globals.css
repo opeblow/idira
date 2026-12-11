@@ -1,27 +1,34 @@
 @import "tailwindcss";
 
+/*
+ * Idira design tokens. Light, warm and human: deep forest green for trust,
+ * a lime accent for the one action that matters, clay for refusals.
+ * Older pages read --ink/--paper/--moss/--clay, so those names are kept.
+ */
 :root {
-  --ink: #121310;
-  --paper: #f7f5ef;
-  --paper-elevated: #f1eee5;
-  --clay: #b9482a;
-  --clay-soft: rgba(185, 72, 42, 0.1);
-  --moss: #24533f;
-  --moss-soft: rgba(36, 83, 63, 0.1);
-  --rule: #d9d5c9;
-  --muted: #5a5952;
-}
+  --paper: #f4f2ea;
+  --paper-elevated: #ffffff;
+  --paper-sunk: #ebe8de;
+  --ink: #0d1f16;
+  --muted: #5d6b62;
+  --rule: #e2dfd3;
 
-html.dark {
-  --ink: #f3f0e7;
-  --paper: #0f100d;
-  --paper-elevated: #171813;
-  --clay: #e3846a;
-  --clay-soft: rgba(227, 132, 106, 0.14);
-  --moss: #7db89c;
-  --moss-soft: rgba(125, 184, 156, 0.14);
-  --rule: #2a2c27;
-  --muted: #a6a397;
+  --forest: #0f3a29;
+  --forest-2: #17543b;
+  --forest-ink: #e9f3ec;
+  --lime: #c8f169;
+  --lime-ink: #0f2a1c;
+
+  --moss: #1d7a4c;
+  --moss-soft: #e3f1e8;
+  --clay: #b94a29;
+  --clay-soft: #faeae3;
+  --amber: #a86a0b;
+  --amber-soft: #fbf1dc;
+
+  --radius: 18px;
+  --shadow-card: 0 1px 0 rgba(13, 31, 22, 0.04), 0 8px 24px -12px rgba(13, 31, 22, 0.12);
+  --shadow-float: 0 2px 0 rgba(13, 31, 22, 0.04), 0 24px 60px -24px rgba(13, 31, 22, 0.35);
 }
 
 * {
@@ -32,24 +39,38 @@ html {
   background-color: var(--paper);
   color: var(--ink);
   scroll-behavior: smooth;
+  color-scheme: light;
 }
 
 body {
   background-color: var(--paper);
   color: var(--ink);
   font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
-  transition: background-color 200ms ease-out, color 200ms ease-out;
   -webkit-font-smoothing: antialiased;
 }
 
+::selection {
+  background: var(--lime);
+  color: var(--lime-ink);
+}
+
+/* ---------- Typography ---------- */
+
 .font-display {
   font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+}
+
+.font-serif-display {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 .font-voice {
-  font-family: var(--font-lora), Georgia, serif;
+  font-family: var(--font-serif), Georgia, serif;
   font-style: italic;
+  font-weight: 400;
 }
 
 .font-mono-hash {
@@ -58,7 +79,170 @@ body {
 
 .tabular-nums-hero {
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
+
+.eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+/* ---------- Surfaces ---------- */
+
+.card {
+  background: var(--paper-elevated);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.card-sunk {
+  background: var(--paper-sunk);
+  border-radius: calc(var(--radius) - 4px);
+}
+
+.card-forest {
+  background: radial-gradient(120% 140% at 0% 0%, var(--forest-2) 0%, var(--forest) 55%, #0a2b1e 100%);
+  color: var(--forest-ink);
+  border-radius: var(--radius);
+}
+
+/* ---------- Controls ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.7rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 120ms ease-out, background-color 160ms ease-out, opacity 160ms ease-out,
+    box-shadow 160ms ease-out;
+  white-space: nowrap;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--forest);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--forest-2);
+}
+
+.btn-lime {
+  background: var(--lime);
+  color: var(--lime-ink);
+}
+
+.btn-lime:hover:not(:disabled) {
+  box-shadow: 0 0 0 4px rgba(200, 241, 105, 0.35);
+}
+
+.btn-ghost {
+  background: var(--paper-elevated);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--paper-sunk);
+}
+
+.btn-sm {
+  padding: 0.5rem 0.9rem;
+  font-size: 0.8125rem;
+}
+
+.field-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.field-hint {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.input {
+  margin-top: 0.4rem;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  background: var(--paper-elevated);
+  padding: 0.7rem 0.85rem;
+  font-size: 0.9375rem;
+  color: var(--ink);
+  transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--forest-2);
+  box-shadow: 0 0 0 4px rgba(23, 84, 59, 0.12);
+}
+
+.input::placeholder {
+  color: #9aa49d;
+}
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--forest-2);
+  outline-offset: 2px;
+}
+
+/* ---------- Status pills ---------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill-moss {
+  background: var(--moss-soft);
+  color: var(--moss);
+}
+
+.pill-clay {
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+
+.pill-amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.pill-neutral {
+  background: var(--paper-sunk);
+  color: var(--muted);
+}
+
+/* ---------- Motion ---------- */
 
 @keyframes seal-stamp {
   0% {
@@ -79,13 +263,57 @@ body {
   animation: seal-stamp 420ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(29, 122, 76, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(29, 122, 76, 0);
+  }
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--moss);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
 .transition-editorial {
-  transition: all 200ms ease-out;
+  transition: all 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }
 
 @media print {
   header,
   footer,
+  nav,
   .no-print {
     display: none !important;
   }

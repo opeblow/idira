@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Lora } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { headers } from "next/headers";
 import { Providers } from "@/components/Providers";
-import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { AppShell } from "@/components/SiteChrome";
 import "./globals.css";
 
 const inter = Inter({
@@ -11,10 +11,11 @@ const inter = Inter({
   display: "swap",
 });
 
-const lora = Lora({
+const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
-  style: ["italic", "normal"],
-  variable: "--font-lora",
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-serif",
   display: "swap",
 });
 
@@ -27,7 +28,13 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Idira — Money that knows why.",
   description:
-    "Purpose-bound remittances on QDay Aevum Testnet. Earmark tUSD8 into an Errand sealed with a one-time post-quantum WOTS+ key.",
+    "Send money home that can only pay the school, clinic, pharmacy or landlord you chose. Purpose-bound tUSD8 remittances on QDay Aevum Testnet.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0f3a29",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default async function RootLayout({
@@ -40,14 +47,12 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${lora.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen flex flex-col">
+      <body className="min-h-screen">
         <Providers>
-          <SiteHeader />
-          <main className="flex-1">{children}</main>
-          <SiteFooter />
+          <AppShell>{children}</AppShell>
         </Providers>
       </body>
     </html>

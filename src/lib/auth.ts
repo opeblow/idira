@@ -27,6 +27,14 @@ export function getAppOrigin(): string | null {
   }
 }
 
+/**
+ * Wallet sign-in is enforced whenever its storage (DATABASE_URL) and origin are configured.
+ * Without a database, routes fall back to per-IP in-memory limits so local demos keep working.
+ */
+export function isWalletAuthEnabled(): boolean {
+  return hasDatabase() && Boolean(getAppOrigin());
+}
+
 export function isSameOriginRequest(req: Request, expectedOrigin: string): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return false;

@@ -57,7 +57,7 @@ contract ErrandVaultTest is Test {
     ) internal view returns (ErrandVault.Auth3009 memory auth) {
         bytes32 structHash = keccak256(
             abi.encode(
-                tusd8.TRANSFER_WITH_AUTHORIZATION_TYPEHASH(),
+                tusd8.RECEIVE_WITH_AUTHORIZATION_TYPEHASH(),
                 from,
                 to,
                 value,
@@ -81,6 +81,55 @@ contract ErrandVaultTest is Test {
         });
     }
 
+    function _defaultParams(
+        uint128 amount,
+        uint128 cap,
+        uint128 threshold,
+        uint64 expiry,
+        bytes32 copOverride,
+        bytes32 masterSeed
+    ) internal view returns (ErrandVault.ErrandParams memory params, WotsTestHelper.Keypair memory kp) {
+        // The WOTS+ pubSeed comes from its own salt: the EIP-3009 nonce now commits to the
+        // params (including sealCommit), so it cannot also feed the seal derivation.
+        bytes32 sealSalt = keccak256(abi.encodePacked("seal-salt", masterSeed, amount));
+        {
+            bytes32 pubSeed = keccak256(abi.encodePacked(sender, sealSalt, block.chainid, address(vault)));
+            kp = WotsTestHelper.deriveKeypair(masterSeed, pubSeed);
+        }
+
+        address[] memory payees = new address[](1);
+        payees[0] = school;
+        params = ErrandVault.ErrandParams({
+            sender: sender,
+            guardian: guardian,
+            purpose: PURPOSE_SCHOOL,
+            payeeCategory: 1,
+            payees: payees,
+            amount: amount,
+            perClaimCap: cap,
+            guardianThreshold: threshold,
+            expiry: expiry,
+            sealCommit: kp.sealCommit,
+            copOverride: copOverride
+        });
+    }
+
+    function _signParams(ErrandVault.ErrandParams memory params)
+        internal
+        view
+        returns (ErrandVault.Auth3009 memory)
+    {
+        return _signAuth3009(
+            senderPk,
+            sender,
+            address(vault),
+            params.amount,
+            0,
+            block.timestamp + 1 days,
+            vault.errandAuthNonce(params)
+        );
+    }
+
     function _createDefaultErrand(
         uint128 amount,
         uint128 cap,
@@ -89,40 +138,9 @@ contract ErrandVaultTest is Test {
         bytes32 copOverride,
         bytes32 masterSeed
     ) internal returns (uint256 id, WotsTestHelper.Keypair memory kp) {
-        bytes32 nonce = keccak256(abi.encodePacked("auth-nonce", masterSeed, amount));
-        {
-            bytes32 pubSeed = keccak256(abi.encodePacked(sender, nonce, block.chainid, address(vault)));
-            kp = WotsTestHelper.deriveKeypair(masterSeed, pubSeed);
-        }
-
         ErrandVault.ErrandParams memory params;
-        {
-            address[] memory payees = new address[](1);
-            payees[0] = school;
-            params = ErrandVault.ErrandParams({
-                sender: sender,
-                guardian: guardian,
-                purpose: PURPOSE_SCHOOL,
-                payeeCategory: 1,
-                payees: payees,
-                amount: amount,
-                perClaimCap: cap,
-                guardianThreshold: threshold,
-                expiry: expiry,
-                sealCommit: kp.sealCommit,
-                copOverride: copOverride
-            });
-        }
-
-        ErrandVault.Auth3009 memory auth = _signAuth3009(
-            senderPk,
-            sender,
-            address(vault),
-            amount,
-            0,
-            block.timestamp + 1 days,
-            nonce
-        );
+        (params, kp) = _defaultParams(amount, cap, threshold, expiry, copOverride, masterSeed);
+        ErrandVault.Auth3009 memory auth = _signParams(params);
 
         vm.prank(relayer);
         id = vault.createWithAuthorization(params, auth);
@@ -182,6 +200,75 @@ contract ErrandVaultTest is Test {
 
         vm.expectRevert(ErrandVault.AuthorizationMismatch.selector);
         vault.createWithAuthorization(params, auth);
+    }
+
+    function test_ERR1_RevertWhenRelayerChangesSignedSettings() public {
+        (ErrandVault.ErrandParams memory params, ) = _defaultParams(
+            4_200_000,
+            4_200_000,
+            2_000_000,
+            uint64(block.timestamp + 30 days),
+            bytes32(0),
+            keccak256("seed-tamper")
+        );
+        ErrandVault.Auth3009 memory auth = _signParams(params);
+
+        // Relayer swaps in its own guardian and lifts the threshold so every claim auto-settles.
+        // (Memory structs alias, so mutate then restore rather than copying.)
+        params.guardian = attacker;
+        params.guardianThreshold = 4_200_000;
+        vm.prank(relayer);
+        vm.expectRevert(ErrandVault.AuthorizationMismatch.selector);
+        vault.createWithAuthorization(params, auth);
+        params.guardian = guardian;
+        params.guardianThreshold = 2_000_000;
+
+        // Every other setting is bound too.
+        uint64 signedExpiry = params.expiry;
+        params.expiry = uint64(block.timestamp + 3650 days);
+        vm.prank(relayer);
+        vm.expectRevert(ErrandVault.AuthorizationMismatch.selector);
+        vault.createWithAuthorization(params, auth);
+        params.expiry = signedExpiry;
+
+        params.payees[0] = pharmacy;
+        vm.prank(relayer);
+        vm.expectRevert(ErrandVault.AuthorizationMismatch.selector);
+        vault.createWithAuthorization(params, auth);
+        params.payees[0] = school;
+
+        // The untouched params still fund correctly with the same signature.
+        vm.prank(relayer);
+        uint256 id = vault.createWithAuthorization(params, auth);
+        assertEq(vault.getErrand(id).guardian, guardian);
+    }
+
+    function test_ERR1_SignedAuthCannotBeSubmittedToTokenDirectly() public {
+        (ErrandVault.ErrandParams memory params, ) = _defaultParams(
+            4_200_000,
+            4_200_000,
+            2_000_000,
+            uint64(block.timestamp + 30 days),
+            bytes32(0),
+            keccak256("seed-frontrun")
+        );
+        ErrandVault.Auth3009 memory a = _signParams(params);
+
+        // Front-runner replays the signature on the token to strand funds in the vault.
+        vm.prank(attacker);
+        vm.expectRevert(bytes("Caller must be the payee"));
+        tusd8.receiveWithAuthorization(a.from, a.to, a.value, a.validAfter, a.validBefore, a.nonce, a.v, a.r, a.s);
+
+        // A ReceiveWithAuthorization signature is not valid as a TransferWithAuthorization.
+        vm.prank(attacker);
+        vm.expectRevert(bytes("Invalid EIP-3009 signature"));
+        tusd8.transferWithAuthorization(a.from, a.to, a.value, a.validAfter, a.validBefore, a.nonce, a.v, a.r, a.s);
+
+        assertEq(tusd8.balanceOf(address(vault)), 0);
+
+        vm.prank(relayer);
+        vault.createWithAuthorization(params, a);
+        assertEq(tusd8.balanceOf(address(vault)), 4_200_000);
     }
 
     // ERR-2
@@ -377,6 +464,11 @@ contract ErrandVaultTest is Test {
     function test_AGT1_DraftOnlyAgentPolicyCannotMoveFunds() public {
         vm.prank(sender);
         agentPolicy.registerSession(agentKey, 500_000, uint64(block.timestamp + 1 days));
+        assertFalse(agentPolicy.isAgentKey(agentKey)); // not flagged until it accepts
+
+        vm.prank(agentKey);
+        agentPolicy.acceptSession(sender);
+        assertTrue(agentPolicy.isAgentKey(agentKey));
 
         vm.prank(agentKey);
         uint32 n = agentPolicy.draftErrand(keccak256("draft-1"), "SCHOOL_FEES");
@@ -407,6 +499,53 @@ contract ErrandVaultTest is Test {
         vm.prank(agentKey);
         vm.expectRevert(ErrandVault.AgentCannotMoveFunds.selector);
         vault.reclaimSealed(id, proof);
+    }
+
+    function test_AGT1_CannotFlagSomeoneElsesAddress() public {
+        (uint256 id, ) = _createDefaultErrand(
+            2_000_000,
+            2_000_000,
+            1_000_000,
+            uint64(block.timestamp + 30 days),
+            bytes32(0),
+            keccak256("seed-grief")
+        );
+
+        // Attacker proposes sessions naming the payee and the guardian as "agent keys".
+        vm.startPrank(attacker);
+        agentPolicy.registerSession(school, 0, uint64(block.timestamp + 1 days));
+        agentPolicy.registerSession(guardian, 0, uint64(block.timestamp + 1 days));
+        vm.stopPrank();
+
+        assertFalse(agentPolicy.isAgentKey(school));
+        assertFalse(agentPolicy.isAgentKey(guardian));
+
+        // Nobody but the named key can accept, and only for the proposing owner.
+        vm.prank(attacker);
+        vm.expectRevert(AgentPolicy.NoPendingSession.selector);
+        agentPolicy.acceptSession(attacker);
+
+        vm.prank(school);
+        vm.expectRevert(AgentPolicy.NoPendingSession.selector);
+        agentPolicy.acceptSession(sender);
+
+        // Payee and guardian keep working.
+        vm.prank(school);
+        uint256 claimId = vault.claim(id, 1_500_000, keccak256("INV-GRIEF"));
+        vm.prank(guardian);
+        vault.approve(claimId);
+        assertEq(tusd8.balanceOf(school), 1_500_000);
+    }
+
+    function test_AGT1_ActiveSessionCannotBeTakenOverByAnotherOwner() public {
+        vm.prank(sender);
+        agentPolicy.registerSession(agentKey, 500_000, uint64(block.timestamp + 1 days));
+        vm.prank(agentKey);
+        agentPolicy.acceptSession(sender);
+
+        vm.prank(attacker);
+        vm.expectRevert(AgentPolicy.Unauthorized.selector);
+        agentPolicy.registerSession(agentKey, 1, uint64(block.timestamp + 2 days));
     }
 
     function testFuzz_CreateClaimApproveSweep(

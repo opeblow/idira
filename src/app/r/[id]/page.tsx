@@ -43,7 +43,7 @@ export default async function ProofOfErrandPage({
   if (!errand) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
-        <div className="rounded-2xl border p-8" style={{ backgroundColor: "var(--paper-elevated)" }}>
+        <div className="card p-8">
           <p className="font-mono-hash text-xs uppercase tracking-wider text-[var(--muted)]">
             PROOF OF ERRAND · #{id}
           </p>
@@ -55,12 +55,12 @@ export default async function ProofOfErrandPage({
           <div className="mt-6 flex gap-3">
             <Link
               href="/errands/new"
-              className="rounded-md px-4 py-2 text-xs font-medium"
-              style={{ backgroundColor: "var(--ink)", color: "var(--paper)" }}
+              className="rounded-full px-4 py-2 text-xs font-medium"
+              style={{ backgroundColor: "var(--forest)", color: "#fff" }}
             >
               Seal an Errand
             </Link>
-            <Link href="/ledger" className="rounded-md border px-4 py-2 text-xs font-medium">
+            <Link href="/ledger" className="rounded-full border px-4 py-2 text-xs font-medium">
               View Errand Ledger
             </Link>
           </div>
@@ -82,7 +82,7 @@ export default async function ProofOfErrandPage({
   const latestSettled = settledClaims[0];
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <article
         className="overflow-hidden rounded-2xl border shadow-sm"
         style={{ borderColor: "var(--rule)", backgroundColor: "var(--paper-elevated)" }}

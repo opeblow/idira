@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { clientKey, rateLimit } from "@/lib/rateLimit";
 import { invoiceExtractedSchema } from "@/lib/schemas";
 import { hasDatabase } from "@/db";
 import { checkRateLimit, getRateLimitIdentity } from "@/lib/rate-limit";
@@ -102,21 +103,24 @@ export async function POST(req: Request) {
     const body = parsedBody.data;
 
     const rawText = (body.text ?? "").trim();
-    const apiKey = process.env.GEMINI_API_KEY;
-
+    if ((body.fileBase64?.length ?? 0) > 8_000_000 || rawText.length > 20_000) {
+      return NextResponse.json({ error: "Invoice too large" }, { status: 413 });
+    }
+    // Gemini quota is guarded by the shared Postgres limiter when a database is configured,
+    // otherwise by the in-memory per-IP limiter. Over the in-memory limit, fall back to the
+    // free local parser instead of spending quota.
+    let apiKey = process.env.GEMINI_API_KEY;
     if (apiKey) {
-      if (!hasDatabase()) {
-        return NextResponse.json(
-          { error: "AI invoice extraction requires DATABASE_URL for session and abuse protection." },
-          { status: 503 }
-        );
-      }
-      const rate = await checkRateLimit(`invoice:${getRateLimitIdentity(req)}`, 20, 60 * 60);
-      if (!rate.allowed) {
-        return NextResponse.json(
-          { error: "Invoice extraction limit reached. Try again later." },
-          { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
-        );
+      if (hasDatabase()) {
+        const rate = await checkRateLimit(`invoice:${getRateLimitIdentity(req)}`, 20, 60 * 60);
+        if (!rate.allowed) {
+          return NextResponse.json(
+            { error: "Invoice extraction limit reached. Try again later." },
+            { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+          );
+        }
+      } else if (rateLimit(`invoice:${clientKey(req)}`, 20, 10 * 60_000) !== 0) {
+        apiKey = undefined;
       }
     }
 

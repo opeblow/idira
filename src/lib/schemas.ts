@@ -71,16 +71,23 @@ export const relayPasskeySchema = z.object({
   action: z.literal("executeWithPasskey"),
   accountAddress: addressSchema,
   dest: addressSchema,
-  value: z.string().regex(/^\d+$/),
-  data: hexSchema,
-  signature: hexSchema,
+  value: z.literal("0"),
+  data: hexSchema.refine((d) => d.length <= 2 + 2 * 256, "Call data too long"),
+  signature: hexSchema.refine((d) => d.length <= 2 + 2 * 4096, "Signature too long"),
+  // The passkey's public key and salt let the relayer prove accountAddress is a
+  // PasskeyGuardianFactory account (CREATE2) and deploy it on first use.
+  passkey: z.object({
+    qx: bytes32Schema,
+    qy: bytes32Schema,
+    salt: bytes32Schema,
+  }),
 });
 
 export const relayRejectRefusalLogSchema = z.object({
   action: z.literal("logRefusedAttempt"),
-  actor: z.string().min(1),
-  subject: z.string().min(1),
-  reason: z.string().min(1),
+  actor: z.string().min(1).max(80),
+  subject: z.string().min(1).max(80),
+  reason: z.string().min(1).max(240),
 });
 
 export const relayPayloadSchema = z.discriminatedUnion("action", [
